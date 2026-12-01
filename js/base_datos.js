@@ -1,3 +1,4 @@
+// Inicio fase 0: referencias, constantes, estado y telemetría
 const NOMBRE_BASE_DATOS = "LibroDiarioDAG_v3";
 const VERSION_BASE_DATOS = 7;
 const ALMACEN_CUENTAS = "cuentas";
@@ -22,6 +23,8 @@ function registrarTelemetriaBD(operacion, esError) {
         telemetriaBaseDatos.operaciones++;
     }
 }
+// Fin fase 0
+// Inicio fase 1: entrada (lectura y normalización Zero-Trust)
 /*
 FASE 1
 A. Objetivo: recibir y normalizar una solicitud de almacenamiento.
@@ -41,6 +44,90 @@ function fase1EntradaBD(almacen, modo, nombre, ejecutar) {
         ejecutar: ejecutar
     };
 }
+function obtenerCuentasBD() {
+    return ejecutarOperacionBD(
+        ALMACEN_CUENTAS,
+        "readonly",
+        "Obtener cuentas",
+        function(almacen) {
+            return almacen.getAll();
+        },
+        Array.isArray
+    );
+}
+function obtenerCuentaBD(codigo) {
+    return ejecutarOperacionBD(
+        ALMACEN_CUENTAS,
+        "readonly",
+        "Obtener cuenta",
+        function(almacen) {
+            return almacen.get(codigo);
+        }
+    );
+}
+function obtenerMovimientosBD() {
+    return ejecutarOperacionBD(
+        ALMACEN_MOVIMIENTOS,
+        "readonly",
+        "Obtener movimientos",
+        function(almacen) {
+            return almacen.getAll();
+        },
+        Array.isArray
+    );
+}
+function obtenerMovimientoBD(id) {
+    return ejecutarOperacionBD(
+        ALMACEN_MOVIMIENTOS,
+        "readonly",
+        "Obtener movimiento",
+        function(almacen) {
+            return almacen.get(id);
+        }
+    );
+}
+function obtenerEventosBD() {
+return ejecutarOperacionBD(
+ALMACEN_EVENTOS,
+"readonly",
+"Obtener eventos",
+function(almacen) {
+return almacen.getAll();
+},
+Array.isArray
+);
+}
+function obtenerProyeccionBD(id) {
+return ejecutarOperacionBD(
+ALMACEN_PROYECCIONES,
+"readonly",
+"Obtener proyección",
+function(almacen) {
+return almacen.get(id);
+}
+);
+}
+function obtenerInventarioBD(sku) {
+    return ejecutarOperacionBD(ALMACEN_INVENTARIO, "readonly", "Obtener inventario", function(almacen) {
+        return almacen.get(sku);
+    });
+}
+function obtenerInventariosBD() {
+    return ejecutarOperacionBD(ALMACEN_INVENTARIO, "readonly", "Obtener inventarios", function(almacen) {
+        return almacen.getAll();
+    }, Array.isArray);
+}
+function obtenerTercerosBD() {
+    return ejecutarOperacionBD(ALMACEN_TERCEROS, "readonly", "Obtener terceros", function(almacen) { return almacen.getAll(); }, Array.isArray);
+}
+function obtenerComprasBD() {
+    return ejecutarOperacionBD(ALMACEN_COMPRAS, "readonly", "Obtener compras", function(almacen) { return almacen.getAll(); }, Array.isArray);
+}
+function obtenerVentasBD() {
+    return ejecutarOperacionBD(ALMACEN_VENTAS, "readonly", "Obtener ventas", function(almacen) { return almacen.getAll(); }, Array.isArray);
+}
+// Fin fase 1
+// Inicio fase 2: validación (reglas Fail-Fast)
 /*
 FASE 2
 A. Objetivo: impedir transacciones inválidas.
@@ -65,6 +152,8 @@ function fase2ValidarBD(operacion) {
     }
     return "";
 }
+// Fin fase 2
+// Inicio fase 3: procesamiento (cálculo y transformación)
 /*
 FASE 3
 A. Objetivo: ejecutar una transacción atómica.
@@ -107,6 +196,17 @@ function fase3ProcesarBD(operacion) {
         };
     });
 }
+function estadoPersistidoCoincide(esperado, actual) {
+if (Object.is(esperado, actual)) return true;
+if (!esperado || !actual || typeof esperado !== "object" || typeof actual !== "object") return false;
+if (Array.isArray(esperado) !== Array.isArray(actual)) return false;
+const claves = Object.keys(esperado);
+return claves.length === Object.keys(actual).length && claves.every(function(clave) {
+return Object.prototype.hasOwnProperty.call(actual, clave) && estadoPersistidoCoincide(esperado[clave], actual[clave]);
+});
+}
+// Fin fase 3
+// Inicio fase 4: escritura y salida (persistencia, interfaz y eventos)
 /*
 FASE 4
 A. Objetivo: decidir si la operación se acepta o se rechaza.
@@ -128,6 +228,162 @@ async function fase4DecidirBD(promesa, nombre) {
         throw error;
     }
 }
+function guardarCuentaBD(cuenta) {
+    return ejecutarOperacionBD(
+        ALMACEN_CUENTAS,
+        "readwrite",
+        "Guardar cuenta",
+        function(almacen) {
+            almacen.put(cuenta);
+        }
+    );
+}
+function guardarCuentasBD(cuentas) {
+    return ejecutarOperacionBD(
+        ALMACEN_CUENTAS,
+        "readwrite",
+        "Guardar cuentas",
+        function(almacen) {
+            cuentas.forEach(function(cuenta) {
+                almacen.put(cuenta);
+            });
+        }
+    );
+}
+function eliminarCuentaBD(codigo) {
+    return ejecutarOperacionBD(
+        ALMACEN_CUENTAS,
+        "readwrite",
+        "Eliminar cuenta",
+        function(almacen) {
+            almacen.delete(codigo);
+        }
+    );
+}
+function guardarMovimientoBD(movimiento) {
+    return ejecutarOperacionBD(
+        ALMACEN_MOVIMIENTOS,
+        "readwrite",
+        "Guardar movimiento",
+        function(almacen) {
+            almacen.add(movimiento);
+        }
+    );
+}
+function actualizarMovimientoBD(movimiento) {
+    return ejecutarOperacionBD(
+        ALMACEN_MOVIMIENTOS,
+        "readwrite",
+        "Actualizar movimiento",
+        function(almacen) {
+            return almacen.put(movimiento);
+        }
+    );
+}
+function guardarMovimientosBD(listaMovimientos) {
+    return ejecutarOperacionBD(
+        ALMACEN_MOVIMIENTOS,
+        "readwrite",
+        "Guardar movimientos",
+        function(almacen) {
+            listaMovimientos.forEach(function(movimiento) {
+                almacen.add(movimiento);
+            });
+        }
+    );
+}
+function eliminarMovimientoBD(id) {
+    return ejecutarOperacionBD(
+        ALMACEN_MOVIMIENTOS,
+        "readwrite",
+        "Eliminar movimiento",
+        function(almacen) {
+            almacen.delete(id);
+        }
+    );
+}
+function guardarEventoBD(evento) {
+return ejecutarOperacionBD(
+ALMACEN_EVENTOS,
+"readwrite",
+"Guardar evento",
+function(almacen) {
+almacen.add(evento);
+}
+);
+}
+function guardarProyeccionBD(proyeccion) {
+return ejecutarOperacionBD(
+ALMACEN_PROYECCIONES,
+"readwrite",
+"Guardar proyección",
+function(almacen) {
+almacen.put(proyeccion);
+}
+);
+}
+function guardarInventarioBD(producto) {
+    return ejecutarOperacionBD(ALMACEN_INVENTARIO, "readwrite", "Guardar inventario", function(almacen) {
+        return almacen.put(producto);
+    });
+}
+function eliminarInventarioBD(sku) {
+    return ejecutarOperacionBD(ALMACEN_INVENTARIO, "readwrite", "Eliminar inventario", function(almacen) {
+        return almacen.delete(sku);
+    });
+}
+function guardarTerceroBD(tercero) {
+    return ejecutarOperacionBD(ALMACEN_TERCEROS, "readwrite", "Guardar tercero", function(almacen) { return almacen.put(tercero); });
+}
+function guardarTercerosBD(lista) {
+    return ejecutarOperacionBD(ALMACEN_TERCEROS, "readwrite", "Guardar terceros", function(almacen) {
+        (lista || []).forEach(function(item) { almacen.put(item); });
+    });
+}
+function guardarCompraBD(compra) {
+    return ejecutarOperacionBD(ALMACEN_COMPRAS, "readwrite", "Guardar compra", function(almacen) { return almacen.add(compra); });
+}
+function eliminarCompraBD(id) {
+    return ejecutarOperacionBD(ALMACEN_COMPRAS, "readwrite", "Eliminar compra", function(almacen) { return almacen.delete(id); });
+}
+function guardarVentaBD(venta) {
+    return ejecutarOperacionBD(ALMACEN_VENTAS, "readwrite", "Guardar venta", function(almacen) { return almacen.add(venta); });
+}
+function eliminarVentaBD(id) {
+    return ejecutarOperacionBD(ALMACEN_VENTAS, "readwrite", "Eliminar venta", function(almacen) { return almacen.delete(id); });
+}
+function aplicarCambioContableBD(cambios, movimientosEsperados) {
+return new Promise(function(resolve, reject) {
+if (!baseDatos) return reject(new Error("La base de datos no está abierta."));
+const almacenes = Array.from(new Set([ALMACEN_MOVIMIENTOS].concat(cambios.map(function(cambio) { return cambio.almacen; }))));
+const transaccion = baseDatos.transaction(almacenes, "readwrite");
+let fallo;
+transaccion.oncomplete = function() { registrarTelemetriaBD("Transacción contable", false); resolve(true); };
+transaccion.onabort = function() { registrarTelemetriaBD("Transacción contable", true); reject(fallo || transaccion.error || new Error("Transacción contable abortada.")); };
+transaccion.onerror = function() { fallo = fallo || transaccion.error; };
+const solicitud = transaccion.objectStore(ALMACEN_MOVIMIENTOS).getAll();
+solicitud.onsuccess = function() {
+try {
+if (movimientosEsperados) {
+const porId = new Map(movimientosEsperados.map(function(m) { return [m.id, m]; }));
+if (solicitud.result.length !== porId.size || !solicitud.result.every(function(m) { return estadoPersistidoCoincide(porId.get(m.id), m); })) {
+throw new Error("El estado contable cambió en otra operación. Vuelva a intentar con datos actualizados.");
+}
+}
+cambios.forEach(function(cambio) {
+const almacen = transaccion.objectStore(cambio.almacen);
+if (cambio.accion === "limpiar") almacen.clear();
+else if (cambio.accion === "eliminar") almacen.delete(cambio.clave);
+else if (cambio.accion === "agregar") almacen.add(cambio.valor);
+else if (cambio.accion === "guardar") almacen.put(cambio.valor);
+else throw new Error("Cambio contable no permitido.");
+});
+} catch (error) { fallo = error; transaccion.abort(); }
+};
+});
+}
+// Fin fase 4
+// Inicio fase 5: verificación y recuperación (relectura, controles y reversión)
 /*
 FASE 5
 A. Objetivo: verificar que el resultado tenga la forma esperada.
@@ -146,6 +402,8 @@ function fase5VerificarBD(resultado, verificar, nombre) {
     }
     return resultado;
 }
+// Fin fase 5
+// Inicio fase 6: orquestación y arranque (casos de uso, conexión de eventos e inicio)
 async function ejecutarOperacionBD(almacen, modo, nombre, ejecutar, verificar) {
     const operacion = fase1EntradaBD(almacen, modo, nombre, ejecutar);
     const error = fase2ValidarBD(operacion);
@@ -240,260 +498,8 @@ function abrirBaseDatos() {
         };
     });
 }
-function guardarCuentaBD(cuenta) {
-    return ejecutarOperacionBD(
-        ALMACEN_CUENTAS,
-        "readwrite",
-        "Guardar cuenta",
-        function(almacen) {
-            almacen.put(cuenta);
-        }
-    );
-}
-function guardarCuentasBD(cuentas) {
-    return ejecutarOperacionBD(
-        ALMACEN_CUENTAS,
-        "readwrite",
-        "Guardar cuentas",
-        function(almacen) {
-            cuentas.forEach(function(cuenta) {
-                almacen.put(cuenta);
-            });
-        }
-    );
-}
-function obtenerCuentasBD() {
-    return ejecutarOperacionBD(
-        ALMACEN_CUENTAS,
-        "readonly",
-        "Obtener cuentas",
-        function(almacen) {
-            return almacen.getAll();
-        },
-        Array.isArray
-    );
-}
-function obtenerCuentaBD(codigo) {
-    return ejecutarOperacionBD(
-        ALMACEN_CUENTAS,
-        "readonly",
-        "Obtener cuenta",
-        function(almacen) {
-            return almacen.get(codigo);
-        }
-    );
-}
-function eliminarCuentaBD(codigo) {
-    return ejecutarOperacionBD(
-        ALMACEN_CUENTAS,
-        "readwrite",
-        "Eliminar cuenta",
-        function(almacen) {
-            almacen.delete(codigo);
-        }
-    );
-}
-function guardarMovimientoBD(movimiento) {
-    return ejecutarOperacionBD(
-        ALMACEN_MOVIMIENTOS,
-        "readwrite",
-        "Guardar movimiento",
-        function(almacen) {
-            almacen.add(movimiento);
-        }
-    );
-}
-function actualizarMovimientoBD(movimiento) {
-    return ejecutarOperacionBD(
-        ALMACEN_MOVIMIENTOS,
-        "readwrite",
-        "Actualizar movimiento",
-        function(almacen) {
-            return almacen.put(movimiento);
-        }
-    );
-}
-function guardarMovimientosBD(listaMovimientos) {
-    return ejecutarOperacionBD(
-        ALMACEN_MOVIMIENTOS,
-        "readwrite",
-        "Guardar movimientos",
-        function(almacen) {
-            listaMovimientos.forEach(function(movimiento) {
-                almacen.add(movimiento);
-            });
-        }
-    );
-}
-function obtenerMovimientosBD() {
-    return ejecutarOperacionBD(
-        ALMACEN_MOVIMIENTOS,
-        "readonly",
-        "Obtener movimientos",
-        function(almacen) {
-            return almacen.getAll();
-        },
-        Array.isArray
-    );
-}
-function obtenerMovimientoBD(id) {
-    return ejecutarOperacionBD(
-        ALMACEN_MOVIMIENTOS,
-        "readonly",
-        "Obtener movimiento",
-        function(almacen) {
-            return almacen.get(id);
-        }
-    );
-}
-function eliminarMovimientoBD(id) {
-    return ejecutarOperacionBD(
-        ALMACEN_MOVIMIENTOS,
-        "readwrite",
-        "Eliminar movimiento",
-        function(almacen) {
-            almacen.delete(id);
-        }
-    );
-}
-
-function guardarEventoBD(evento) {
-return ejecutarOperacionBD(
-ALMACEN_EVENTOS,
-"readwrite",
-"Guardar evento",
-function(almacen) {
-almacen.add(evento);
-}
-);
-}
-function obtenerEventosBD() {
-return ejecutarOperacionBD(
-ALMACEN_EVENTOS,
-"readonly",
-"Obtener eventos",
-function(almacen) {
-return almacen.getAll();
-},
-Array.isArray
-);
-}
-function guardarProyeccionBD(proyeccion) {
-return ejecutarOperacionBD(
-ALMACEN_PROYECCIONES,
-"readwrite",
-"Guardar proyección",
-function(almacen) {
-almacen.put(proyeccion);
-}
-);
-}
-function obtenerProyeccionBD(id) {
-return ejecutarOperacionBD(
-ALMACEN_PROYECCIONES,
-"readonly",
-"Obtener proyección",
-function(almacen) {
-return almacen.get(id);
-}
-);
-}
-
-function guardarInventarioBD(producto) {
-    return ejecutarOperacionBD(ALMACEN_INVENTARIO, "readwrite", "Guardar inventario", function(almacen) {
-        return almacen.put(producto);
-    });
-}
-function obtenerInventarioBD(sku) {
-    return ejecutarOperacionBD(ALMACEN_INVENTARIO, "readonly", "Obtener inventario", function(almacen) {
-        return almacen.get(sku);
-    });
-}
-function obtenerInventariosBD() {
-    return ejecutarOperacionBD(ALMACEN_INVENTARIO, "readonly", "Obtener inventarios", function(almacen) {
-        return almacen.getAll();
-    }, Array.isArray);
-}
-function eliminarInventarioBD(sku) {
-    return ejecutarOperacionBD(ALMACEN_INVENTARIO, "readwrite", "Eliminar inventario", function(almacen) {
-        return almacen.delete(sku);
-    });
-}
-
-function guardarTerceroBD(tercero) {
-    return ejecutarOperacionBD(ALMACEN_TERCEROS, "readwrite", "Guardar tercero", function(almacen) { return almacen.put(tercero); });
-}
-function guardarTercerosBD(lista) {
-    return ejecutarOperacionBD(ALMACEN_TERCEROS, "readwrite", "Guardar terceros", function(almacen) {
-        (lista || []).forEach(function(item) { almacen.put(item); });
-    });
-}
-function obtenerTercerosBD() {
-    return ejecutarOperacionBD(ALMACEN_TERCEROS, "readonly", "Obtener terceros", function(almacen) { return almacen.getAll(); }, Array.isArray);
-}
-function guardarCompraBD(compra) {
-    return ejecutarOperacionBD(ALMACEN_COMPRAS, "readwrite", "Guardar compra", function(almacen) { return almacen.add(compra); });
-}
-function obtenerComprasBD() {
-    return ejecutarOperacionBD(ALMACEN_COMPRAS, "readonly", "Obtener compras", function(almacen) { return almacen.getAll(); }, Array.isArray);
-}
-function eliminarCompraBD(id) {
-    return ejecutarOperacionBD(ALMACEN_COMPRAS, "readwrite", "Eliminar compra", function(almacen) { return almacen.delete(id); });
-}
-function guardarVentaBD(venta) {
-    return ejecutarOperacionBD(ALMACEN_VENTAS, "readwrite", "Guardar venta", function(almacen) { return almacen.add(venta); });
-}
-function obtenerVentasBD() {
-    return ejecutarOperacionBD(ALMACEN_VENTAS, "readonly", "Obtener ventas", function(almacen) { return almacen.getAll(); }, Array.isArray);
-}
-function eliminarVentaBD(id) {
-    return ejecutarOperacionBD(ALMACEN_VENTAS, "readwrite", "Eliminar venta", function(almacen) { return almacen.delete(id); });
-}
-
-// Inicio fase 5 — Igualdad de datos persistidos, independiente del orden de propiedades.
-function estadoPersistidoCoincide(esperado, actual) {
-if (Object.is(esperado, actual)) return true;
-if (!esperado || !actual || typeof esperado !== "object" || typeof actual !== "object") return false;
-if (Array.isArray(esperado) !== Array.isArray(actual)) return false;
-const claves = Object.keys(esperado);
-return claves.length === Object.keys(actual).length && claves.every(function(clave) {
-return Object.prototype.hasOwnProperty.call(actual, clave) && estadoPersistidoCoincide(esperado[clave], actual[clave]);
-});
-}
-// Fin fase 5
-// Inicio fase 4 — Un único commit IndexedDB para todos los almacenes afectados.
-function aplicarCambioContableBD(cambios, movimientosEsperados) {
-return new Promise(function(resolve, reject) {
-if (!baseDatos) return reject(new Error("La base de datos no está abierta."));
-const almacenes = Array.from(new Set([ALMACEN_MOVIMIENTOS].concat(cambios.map(function(cambio) { return cambio.almacen; }))));
-const transaccion = baseDatos.transaction(almacenes, "readwrite");
-let fallo;
-transaccion.oncomplete = function() { registrarTelemetriaBD("Transacción contable", false); resolve(true); };
-transaccion.onabort = function() { registrarTelemetriaBD("Transacción contable", true); reject(fallo || transaccion.error || new Error("Transacción contable abortada.")); };
-transaccion.onerror = function() { fallo = fallo || transaccion.error; };
-const solicitud = transaccion.objectStore(ALMACEN_MOVIMIENTOS).getAll();
-solicitud.onsuccess = function() {
-try {
-if (movimientosEsperados) {
-const porId = new Map(movimientosEsperados.map(function(m) { return [m.id, m]; }));
-if (solicitud.result.length !== porId.size || !solicitud.result.every(function(m) { return estadoPersistidoCoincide(porId.get(m.id), m); })) {
-throw new Error("El estado contable cambió en otra operación. Vuelva a intentar con datos actualizados.");
-}
-}
-cambios.forEach(function(cambio) {
-const almacen = transaccion.objectStore(cambio.almacen);
-if (cambio.accion === "limpiar") almacen.clear();
-else if (cambio.accion === "eliminar") almacen.delete(cambio.clave);
-else if (cambio.accion === "agregar") almacen.add(cambio.valor);
-else if (cambio.accion === "guardar") almacen.put(cambio.valor);
-else throw new Error("Cambio contable no permitido.");
-});
-} catch (error) { fallo = error; transaccion.abort(); }
-};
-});
-}
-// Fin fase 4
 function ejecutarConBloqueoContable(ejecutar) {
 if (!navigator.locks) return Promise.reject(new Error("El navegador requiere Web Locks para registrar operaciones contables de forma segura."));
 return navigator.locks.request("libro-diario-mutacion", ejecutar);
 }
+// Fin fase 6

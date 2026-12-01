@@ -1,9 +1,12 @@
+// Inicio fase 0: referencias, constantes, estado y telemetría
 const movimientos = [];
 const telemetriaEstadoMovimientos = {
     recibidos: 0,
     almacenados: 0,
     resultado: "Sin operaciones"
 };
+// Fin fase 0
+// Inicio fase 1: entrada (lectura y normalización Zero-Trust)
 /*
 FASE 1
 A. Objetivo: recibir una colección para el estado del Libro Diario.
@@ -21,6 +24,8 @@ function fase1EntradaMovimientos(listaMovimientos) {
     telemetriaEstadoMovimientos.resultado = "Entrada recibida";
     return entrada;
 }
+// Fin fase 1
+// Inicio fase 2: validación (reglas Fail-Fast)
 /*
 FASE 2
 A. Objetivo: validar la estructura mínima de cada movimiento.
@@ -43,6 +48,8 @@ function fase2ValidarMovimientos(listaMovimientos) {
     telemetriaEstadoMovimientos.resultado = error || "Estructura validada";
     return error;
 }
+// Fin fase 2
+// Inicio fase 3: procesamiento (cálculo y transformación)
 /*
 FASE 3
 A. Objetivo: preparar una copia controlada del estado recibido.
@@ -59,6 +66,8 @@ function fase3ProcesarMovimientos(listaMovimientos) {
     telemetriaEstadoMovimientos.resultado = "Estado procesado";
     return procesados;
 }
+// Fin fase 3
+// Inicio fase 4: escritura y salida (persistencia, interfaz y eventos)
 /*
 FASE 4
 A. Objetivo: decidir si el estado compartido debe reemplazarse.
@@ -78,6 +87,8 @@ function fase4DecidirMovimientos(listaMovimientos) {
     telemetriaEstadoMovimientos.almacenados = movimientos.length;
     telemetriaEstadoMovimientos.resultado = "Estado reemplazado";
 }
+// Fin fase 4
+// Inicio fase 5: verificación y recuperación (relectura, controles y reversión)
 /*
 FASE 5
 A. Objetivo: verificar que el estado coincide con la entrada aprobada.
@@ -100,6 +111,8 @@ function fase5VerificarMovimientos(cantidadEsperada) {
     if (!verificado) throw new Error("El estado de movimientos no pudo verificarse.");
     return true;
 }
+// Fin fase 5
+// Inicio fase 6: orquestación y arranque (casos de uso, conexión de eventos e inicio)
 function sincronizarMovimientos(listaMovimientos) {
     const entrada = fase1EntradaMovimientos(listaMovimientos);
     const error = fase2ValidarMovimientos(entrada);
@@ -109,3 +122,4 @@ function sincronizarMovimientos(listaMovimientos) {
     fase5VerificarMovimientos(procesados.length);
     return movimientos;
 }
+// Fin fase 6

@@ -1,10 +1,10 @@
+// Inicio fase 0: referencias, constantes, estado y telemetría
 const telemetriaCuentas = {
     procesadas: 0,
     rechazadas: 0,
     fase: "Esperando entrada",
     resultado: "Sin operaciones"
 };
-
 function actualizarTelemetria(fase, resultado, rechazada) {
     telemetriaCuentas.fase = fase;
     telemetriaCuentas.resultado = resultado;
@@ -17,7 +17,8 @@ function actualizarTelemetria(fase, resultado, rechazada) {
     document.getElementById("telemetria-rechazadas").textContent = telemetriaCuentas.rechazadas;
     document.getElementById("telemetria-resultado").textContent = telemetriaCuentas.resultado;
 }
-
+// Fin fase 0
+// Inicio fase 1: entrada (lectura y normalización Zero-Trust)
 /*
 FASE 1
 A. Objetivo: recibir una posible cuenta contable.
@@ -39,7 +40,8 @@ function fase1EntradaCuenta(datosFormulario) {
         permiteMovimientos: datosFormulario.permiteMovimientos === true
     };
 }
-
+// Fin fase 1
+// Inicio fase 2: validación (reglas Fail-Fast)
 /*
 FASE 2
 A. Objetivo: impedir que datos inválidos entren al catálogo.
@@ -70,7 +72,8 @@ function fase2ValidarCuenta(cuenta) {
     }
     return resultado;
 }
-
+// Fin fase 2
+// Inicio fase 3: procesamiento (cálculo y transformación)
 /*
 FASE 3
 A. Objetivo: incorporar el nodo y reconstruir el DAG.
@@ -90,7 +93,8 @@ function fase3ProcesarCuenta(cuenta) {
         error: error
     };
 }
-
+// Fin fase 3
+// Inicio fase 4: escritura y salida (persistencia, interfaz y eventos)
 /*
 FASE 4
 A. Objetivo: decidir si el cambio se vuelve permanente.
@@ -119,7 +123,8 @@ async function fase4DecidirYPersistir(cuenta) {
         };
     }
 }
-
+// Fin fase 4
+// Inicio fase 5: verificación y recuperación (relectura, controles y reversión)
 /*
 FASE 5
 A. Objetivo: comprobar el resultado final y dejar evidencia.
@@ -164,6 +169,8 @@ async function fase5VerificarCuenta(cuenta) {
 
     return verificada;
 }
+// Fin fase 5
+// Inicio fase 6: orquestación y arranque (casos de uso, conexión de eventos e inicio)
 async function ejecutarAlgoritmiaCuenta(datosFormulario) {
     const cuenta = fase1EntradaCuenta(datosFormulario);
     const validacion = fase2ValidarCuenta(cuenta);
@@ -191,3 +198,4 @@ async function ejecutarAlgoritmiaCuenta(datosFormulario) {
         error: "La cuenta no pudo verificarse y el cambio fue revertido."
     };
 }
+// Fin fase 6

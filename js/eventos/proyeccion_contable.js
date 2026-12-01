@@ -1,5 +1,14 @@
-﻿const ID_PROYECCION_BALANZA = "balanza-comprobacion";
+// Inicio fase 0: referencias, constantes, estado y telemetría
+const ID_PROYECCION_BALANZA = "balanza-comprobacion";
 const EVENTOS_QUE_AFECTAN_BALANZA = Object.keys(RUTAS_EVENTOS_CONTABLES).filter(function(tipo) {return RUTAS_EVENTOS_CONTABLES[tipo].consumidores.includes("proyeccionContable");});
+// Fin fase 0
+// Inicio fase 1: entrada (lectura y normalización Zero-Trust)
+async function obtenerBalanzaProyectada() {
+const proyeccion = await obtenerProyeccionBD(ID_PROYECCION_BALANZA);
+return proyeccion || reconstruirProyeccionContable();
+}
+// Fin fase 1
+// Inicio fase 4: escritura y salida (persistencia, interfaz y eventos)
 async function reconstruirProyeccionContable(evento) {
 const cuentas = await obtenerCuentasBD();
 const movimientos = await obtenerMovimientosBD();
@@ -23,11 +32,10 @@ detail: proyeccion
 }));
 return proyeccion;
 }
-async function obtenerBalanzaProyectada() {
-const proyeccion = await obtenerProyeccionBD(ID_PROYECCION_BALANZA);
-return proyeccion || reconstruirProyeccionContable();
-}
+// Fin fase 4
+// Inicio fase 6: orquestación y arranque (casos de uso, conexión de eventos e inicio)
 function iniciarProyeccionContable() {
 return registrarConsumidorContable("proyeccionContable",reconstruirProyeccionContable);
 }
 iniciarProyeccionContable();
+// Fin fase 6

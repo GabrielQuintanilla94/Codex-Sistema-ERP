@@ -1,3 +1,4 @@
+// Inicio fase 0: referencias, constantes, estado y telemetría
 const cuerpoDepreciacion = document.getElementById("cuerpo-depreciacion");
 const encabezadoMesesDepreciacion = document.getElementById("encabezado-meses-depreciacion");
 const fechaCorteDepreciacion = document.getElementById("fecha-corte-depreciacion");
@@ -12,8 +13,20 @@ const totalLibrosDepreciacion = document.getElementById("depreciacion-libros-tot
 const MESES_DEPRECIACION = ["Ene", "Feb", "Mar", "Abr", "May", "Jun", "Jul", "Ago", "Sep", "Oct", "Nov", "Dic"];
 let activosDepreciacion = [];
 let activosDepreciacionOmitidos = 0;
-
-/* FASE UI 01 — Formato/escape: sin cálculo contable. */
+// Fin fase 0
+// Inicio fase 1: entrada (lectura y normalización Zero-Trust)
+/* Entrada: solo recuperar y reconstruir activos. */
+async function cargarActivosDepreciacion() {
+    const movimientos = await obtenerMovimientosBD();
+activosDepreciacionOmitidos = movimientos.reduce(function(total,movimiento) {
+return total + (movimiento.partida || []).filter(function(linea) {return esCuentaActivoFijo(linea.codigo) && Number(linea.debe || 0)>0 && (!linea.activoFijo || !fechaDepreciacionValida(linea.activoFijo.fechaDisponibleUso));}).length;
+},0);
+activosDepreciacion = extraerActivosFijosDesdeMovimientos(movimientos);
+    return activosDepreciacion;
+}
+// Fin fase 1
+// Inicio fase 3: procesamiento (cálculo y transformación)
+/* Formato/escape: sin cálculo contable. */
 function dineroDepreciacion(centavos) {
     return new Intl.NumberFormat("es-SV", { style: "currency", currency: "USD", minimumFractionDigits: 2 }).format(Number(centavos || 0) / 100);
 }
@@ -26,42 +39,7 @@ function escaparDepreciacion(texto) {
     elemento.textContent = String(texto || "");
     return elemento.innerHTML;
 }
-
-/* FASE UI 02 — Entrada: solo recuperar y reconstruir activos. */
-async function cargarActivosDepreciacion() {
-    const movimientos = await obtenerMovimientosBD();
-activosDepreciacionOmitidos = movimientos.reduce(function(total,movimiento) {
-return total + (movimiento.partida || []).filter(function(linea) {return esCuentaActivoFijo(linea.codigo) && Number(linea.debe || 0)>0 && (!linea.activoFijo || !fechaDepreciacionValida(linea.activoFijo.fechaDisponibleUso));}).length;
-},0);
-activosDepreciacion = extraerActivosFijosDesdeMovimientos(movimientos);
-    return activosDepreciacion;
-}
-
-/* FASE UI 03 — Años: solo poblar el selector. */
-function prepararAniosDepreciacion() {
-    if (!anioDepreciacion) return;
-    const actual = Number(fechaCorteDepreciacion.value.slice(0, 4)) || new Date().getFullYear();
-    let minimo = actual;
-    let maximo = actual;
-    activosDepreciacion.forEach(function(activo) {
-        const calendario = generarCalendarioDepreciacion(activo).calendario;
-        if (!calendario.length) return;
-        minimo = Math.min(minimo, Number(calendario[0].periodo.slice(0, 4)));
-        maximo = Math.max(maximo, Number(calendario[calendario.length - 1].periodo.slice(0, 4)));
-    });
-    const seleccionado = Number(anioDepreciacion.value) || actual;
-    anioDepreciacion.innerHTML = "";
-    for (let anio = minimo; anio <= maximo; anio++) {
-        const opcion = document.createElement("option");
-        opcion.value = String(anio);
-        opcion.textContent = String(anio);
-        if (anio === seleccionado) opcion.selected = true;
-        anioDepreciacion.appendChild(opcion);
-    }
-    if (!anioDepreciacion.value) anioDepreciacion.value = String(actual);
-}
-
-/* FASE UI 04 — Cálculo verificado: el DOM recibe únicamente resultados que superaron 3 controles. */
+/* Cálculo verificado: el DOM recibe únicamente resultados que superaron 3 controles. */
 function calcularFilasDepreciacionParaRender(fechaCorte, anio, fechaSistema) {
     return activosDepreciacion.map(function(activo) {
         const corte = calcularDepreciacionAFecha(activo, fechaCorte, fechaSistema);
@@ -100,6 +78,31 @@ function construirHtmlFilaDepreciacion(fila) {
         <td>${dineroDepreciacion(corte.valorLibrosCentavos)}</td>
     `;
 }
+// Fin fase 3
+// Inicio fase 4: escritura y salida (persistencia, interfaz y eventos)
+/* Años: solo poblar el selector. */
+function prepararAniosDepreciacion() {
+    if (!anioDepreciacion) return;
+    const actual = Number(fechaCorteDepreciacion.value.slice(0, 4)) || new Date().getFullYear();
+    let minimo = actual;
+    let maximo = actual;
+    activosDepreciacion.forEach(function(activo) {
+        const calendario = generarCalendarioDepreciacion(activo).calendario;
+        if (!calendario.length) return;
+        minimo = Math.min(minimo, Number(calendario[0].periodo.slice(0, 4)));
+        maximo = Math.max(maximo, Number(calendario[calendario.length - 1].periodo.slice(0, 4)));
+    });
+    const seleccionado = Number(anioDepreciacion.value) || actual;
+    anioDepreciacion.innerHTML = "";
+    for (let anio = minimo; anio <= maximo; anio++) {
+        const opcion = document.createElement("option");
+        opcion.value = String(anio);
+        opcion.textContent = String(anio);
+        if (anio === seleccionado) opcion.selected = true;
+        anioDepreciacion.appendChild(opcion);
+    }
+    if (!anioDepreciacion.value) anioDepreciacion.value = String(actual);
+}
 function renderizarFilasDepreciacion(filas) {
     if (!cuerpoDepreciacion) return;
     cuerpoDepreciacion.innerHTML = "";
@@ -109,7 +112,6 @@ function renderizarFilasDepreciacion(filas) {
         cuerpoDepreciacion.appendChild(tr);
     });
 }
-
 function renderizarPortafolioDepreciacion(filas) {
     const contenedor = document.getElementById("depreciacion-portafolio");
     if (!contenedor) return;
@@ -120,7 +122,6 @@ function renderizarPortafolioDepreciacion(filas) {
         return `<div class="asset-card"><div class="asset-card-head"><div><strong>${escaparDepreciacion(fila.activo.nombre)}</strong><small>${escaparDepreciacion(fila.activo.codigoActivo)} · ${escaparDepreciacion(fila.activo.categoria)}</small></div><span>${porcentaje.toFixed(1)}%</span></div><div class="asset-progress"><i style="width:${porcentaje.toFixed(2)}%"></i></div><div class="asset-meta"><span>Costo <b>${dineroDepreciacion(fila.activo.costoCentavos)}</b></span><span>Acumulada <b>${dineroDepreciacion(acumulada)}</b></span><span>Libros <b>${dineroDepreciacion(fila.corte.valorLibrosCentavos)}</b></span></div></div>`;
     }).join("") : "";
 }
-
 function renderizarTotalesDepreciacion(filas) {
     const totales = calcularTotalesDepreciacion(filas);
     if (totalActivosDepreciacion) totalActivosDepreciacion.textContent = String(filas.length);
@@ -152,8 +153,9 @@ function renderizarDepreciacion() {
     renderizarTotalesDepreciacion(filas);
     renderizarPortafolioDepreciacion(filas);
 }
-
-/* FASE UI 05 — Orquestación: captura errores sin mezclar lógica matemática. */
+// Fin fase 4
+// Inicio fase 6: orquestación y arranque (casos de uso, conexión de eventos e inicio)
+/* Orquestación: captura errores sin mezclar lógica matemática. */
 async function actualizarDepreciacionUI(propagarError) {
     mensajeDepreciacion.textContent = "";
     try {
@@ -166,8 +168,7 @@ async function actualizarDepreciacionUI(propagarError) {
         if (propagarError === true) throw error;
     }
 }
-
-/* FASE UI 06 — Persistencia explícita: delega al dominio; luego recalcula y renderiza. */
+/* Persistencia explícita: delega al dominio; luego recalcula y renderiza. */
 async function contabilizarDepreciacionAlCorte() {
     mensajeDepreciacion.textContent = "";
     botonContabilizarDepreciacion.disabled = true;
@@ -187,8 +188,7 @@ async function contabilizarDepreciacionAlCorte() {
         botonContabilizarDepreciacion.disabled = false;
     }
 }
-
-/* FASE UI 07 — Inicialización: conectar controles y abrir BD. */
+/* Inicialización: conectar controles y abrir BD. */
 async function iniciarDepreciacionUI() {
     const hoy = fechaLocalDepreciacion();
     fechaCorteDepreciacion.max = hoy;
@@ -206,3 +206,4 @@ iniciarDepreciacionUI().catch(function(error) {
     mensajeDepreciacion.textContent = error.message;
     mensajeDepreciacion.className = "mensaje-movimiento error";
 });
+// Fin fase 6

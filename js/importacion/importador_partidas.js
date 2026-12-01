@@ -1,3 +1,4 @@
+// Inicio fase 0: referencias, constantes, estado y telemetría
 const dialogoImportar = document.getElementById("dialogo-importar");
 const zonaCSV = document.getElementById("zona-csv");
 const archivoCSV = document.getElementById("archivo-csv");
@@ -19,26 +20,8 @@ function actualizarTelemetriaImportacion(fase, resultado, rechazada) {
     if (rechazada === true) telemetriaImportacion.rechazadas++;
     if (rechazada === false) telemetriaImportacion.procesadas++;
 }
-function abrirImportador() {
-    resultadoImportacion = null;
-    archivoCSV.value = "";
-    mensajeImportacion.textContent = "";
-    mensajeImportacion.className = "mensaje-movimiento";
-    resumenImportacion.classList.add("oculto");
-    vistaPreviaCSV.classList.add("oculto");
-    vistaPreviaCSV.innerHTML = "";
-    confirmarImportacion.disabled = true;
-    dialogoImportar.showModal();
-}
-function cerrarImportador() {
-    dialogoImportar.close();
-}
-function mostrarMensajeImportacion(mensaje, esError) {
-    mensajeImportacion.textContent = mensaje;
-    mensajeImportacion.className = esError
-        ? "mensaje-movimiento error"
-        : "mensaje-movimiento correcto";
-}
+// Fin fase 0
+// Inicio fase 1: entrada (lectura y normalización Zero-Trust)
 /*
 FASE 1
 A. Objetivo: recibir un archivo CSV desde selección o Drag & Drop.
@@ -58,6 +41,25 @@ function fase1EntradaImportacion(archivo) {
         tamano: archivo ? Number(archivo.size || 0) : 0
     };
 }
+async function recibirArchivoCSV(archivo) {
+    const datos = fase1EntradaImportacion(archivo);
+    const error = fase2ValidarImportacion(datos);
+    if (error) {
+        mostrarMensajeImportacion(error, true);
+        return;
+    }
+    try {
+        mostrarMensajeImportacion("Procesando archivo en segundo plano...", false);
+        confirmarImportacion.disabled = true;
+        resultadoImportacion = null;
+        await fase3ProcesarImportacion(datos);
+    } catch (errorLectura) {
+        actualizarTelemetriaImportacion("F. Recuperación", errorLectura.message, true);
+        mostrarMensajeImportacion("No fue posible leer el archivo CSV.", true);
+    }
+}
+// Fin fase 1
+// Inicio fase 2: validación (reglas Fail-Fast)
 /*
 FASE 2
 A. Objetivo: rechazar archivos incompatibles antes de leerlos.
@@ -85,6 +87,8 @@ function fase2ValidarImportacion(datos) {
     );
     return error;
 }
+// Fin fase 2
+// Inicio fase 3: procesamiento (cálculo y transformación)
 /*
 FASE 3
 A. Objetivo: procesar el contenido sin bloquear la interfaz.
@@ -113,6 +117,28 @@ async function fase3ProcesarImportacion(datos) {
             .filter(Boolean)
     });
     actualizarTelemetriaImportacion("3. Procesamiento", "Archivo enviado al Worker");
+}
+// Fin fase 3
+// Inicio fase 4: escritura y salida (persistencia, interfaz y eventos)
+function abrirImportador() {
+    resultadoImportacion = null;
+    archivoCSV.value = "";
+    mensajeImportacion.textContent = "";
+    mensajeImportacion.className = "mensaje-movimiento";
+    resumenImportacion.classList.add("oculto");
+    vistaPreviaCSV.classList.add("oculto");
+    vistaPreviaCSV.innerHTML = "";
+    confirmarImportacion.disabled = true;
+    dialogoImportar.showModal();
+}
+function cerrarImportador() {
+    dialogoImportar.close();
+}
+function mostrarMensajeImportacion(mensaje, esError) {
+    mensajeImportacion.textContent = mensaje;
+    mensajeImportacion.className = esError
+        ? "mensaje-movimiento error"
+        : "mensaje-movimiento correcto";
 }
 /*
 FASE 4
@@ -171,50 +197,6 @@ const contexto = movimientosPersistidos.slice();
 await aplicarCambioContableBD(cambios.concat(cambiosInventarioDesdeMovimientos(contexto)), movimientosPersistidos);
     actualizarTelemetriaImportacion("4. Decisión", "Lote almacenado");
     return nuevasPartidas;
-}
-/*
-FASE 5
-A. Objetivo: comprobar el lote almacenado antes de mostrarlo.
-B. Entrada (Zero-Trust): partidas supuestamente persistidas.
-C. Validación: volver a leer identificadores y números desde IndexedDB.
-D. Procesamiento: comparar cada partida nueva con su registro.
-E. Decisión: confirmar el lote solo si todas coinciden.
-F. Recuperación: eliminar el lote si la verificación falla.
-G. Verificación: lectura independiente de todos los movimientos.
-H. Telemetría: actualizar partidas procesadas o rechazadas.
-*/
-async function fase5VerificarImportacion(nuevasPartidas) {
-try {
-const guardados = await obtenerMovimientosBD();
-const porId = new Map(guardados.map(function(m) { return [m.id, m]; }));
-if (!nuevasPartidas.every(function(m) { return estadoPersistidoCoincide(m, porId.get(m.id)); })) throw new Error("No fue posible verificar todas las partidas.");
-await verificarInventarioDesdeMovimientos(nuevasPartidas.movimientosOriginales.concat(nuevasPartidas));
-} catch (error) {
-const cambios = nuevasPartidas.map(function(m) { return { almacen: ALMACEN_MOVIMIENTOS, accion: "eliminar", clave: m.id }; });
-await aplicarCambioContableBD(cambios.concat(cambiosInventarioDesdeMovimientos(nuevasPartidas.movimientosOriginales)));
-actualizarTelemetriaImportacion("5. Verificación", "Lote revertido", true);
-throw error;
-}
-telemetriaImportacion.procesadas += nuevasPartidas.length;
-actualizarTelemetriaImportacion("5. Verificación", "Lote verificado");
-return true;
-}
-async function recibirArchivoCSV(archivo) {
-    const datos = fase1EntradaImportacion(archivo);
-    const error = fase2ValidarImportacion(datos);
-    if (error) {
-        mostrarMensajeImportacion(error, true);
-        return;
-    }
-    try {
-        mostrarMensajeImportacion("Procesando archivo en segundo plano...", false);
-        confirmarImportacion.disabled = true;
-        resultadoImportacion = null;
-        await fase3ProcesarImportacion(datos);
-    } catch (errorLectura) {
-        actualizarTelemetriaImportacion("F. Recuperación", errorLectura.message, true);
-        mostrarMensajeImportacion("No fue posible leer el archivo CSV.", true);
-    }
 }
 function renderizarVistaPrevia(resultado) {
     document.getElementById("csv-total").textContent = resultado.resumen.totalPartidas;
@@ -287,6 +269,37 @@ function renderizarVistaPrevia(resultado) {
         );
     }
 }
+// Fin fase 4
+// Inicio fase 5: verificación y recuperación (relectura, controles y reversión)
+/*
+FASE 5
+A. Objetivo: comprobar el lote almacenado antes de mostrarlo.
+B. Entrada (Zero-Trust): partidas supuestamente persistidas.
+C. Validación: volver a leer identificadores y números desde IndexedDB.
+D. Procesamiento: comparar cada partida nueva con su registro.
+E. Decisión: confirmar el lote solo si todas coinciden.
+F. Recuperación: eliminar el lote si la verificación falla.
+G. Verificación: lectura independiente de todos los movimientos.
+H. Telemetría: actualizar partidas procesadas o rechazadas.
+*/
+async function fase5VerificarImportacion(nuevasPartidas) {
+try {
+const guardados = await obtenerMovimientosBD();
+const porId = new Map(guardados.map(function(m) { return [m.id, m]; }));
+if (!nuevasPartidas.every(function(m) { return estadoPersistidoCoincide(m, porId.get(m.id)); })) throw new Error("No fue posible verificar todas las partidas.");
+await verificarInventarioDesdeMovimientos(nuevasPartidas.movimientosOriginales.concat(nuevasPartidas));
+} catch (error) {
+const cambios = nuevasPartidas.map(function(m) { return { almacen: ALMACEN_MOVIMIENTOS, accion: "eliminar", clave: m.id }; });
+await aplicarCambioContableBD(cambios.concat(cambiosInventarioDesdeMovimientos(nuevasPartidas.movimientosOriginales)));
+actualizarTelemetriaImportacion("5. Verificación", "Lote revertido", true);
+throw error;
+}
+telemetriaImportacion.procesadas += nuevasPartidas.length;
+actualizarTelemetriaImportacion("5. Verificación", "Lote verificado");
+return true;
+}
+// Fin fase 5
+// Inicio fase 6: orquestación y arranque (casos de uso, conexión de eventos e inicio)
 workerPartidas.onmessage = function(evento) {
     const resultado = evento.data;
     if (!resultado.exito) {
@@ -360,4 +373,4 @@ botonImportar.addEventListener("click", abrirImportador);
 document.getElementById("cerrar-importador").addEventListener("click", cerrarImportador);
 document.getElementById("cancelar-importacion").addEventListener("click", cerrarImportador);
 confirmarImportacion.addEventListener("click", importarPartidasConfirmadas);
-
+// Fin fase 6

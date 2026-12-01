@@ -74,6 +74,9 @@ Los anexos DTE 01/03 usan punto y coma; consumidor final se agrupa por día e in
 ## Procesos desacoplados
 Los cinco procesos (Libro Diario, Compras, Ventas, Depreciación e Inventario) se dividen en orquestador, contrato, validador e interfaz (Depreciación agrega un módulo de cálculo; el Libro Diario usa `movimientos.js` para el estado), con telemetría compartida en `js/eventos/telemetria.js` y el router EDA existente. Patrón, principios y cómo replicarlo: [Arquitectura de procesos](docs/procesos/ARQUITECTURA_PROCESOS.md).
 
+## Base técnica y pipelines
+Stack, capas, persistencia, eventos, telemetría y el pipeline de 5 fases de cada lógica de negocio y de cada archivo JavaScript: [Base técnica y pipelines](docs/procesos/BASE_TECNICA_Y_PIPELINES.md).
+
 ## Reportes financieros
 `reportes.html` funciona como visor de reportes de ERP: pestañas, período predefinido, comparación con el período anterior o el año anterior, estados con subtotales (utilidad bruta, de operación y neta), control de cuadre, libro de cada cuenta con saldo acumulado, Exportar CSV e Imprimir / PDF. Detalle: [Visualización BI §9](docs/diseno/VISUALIZACION_BI.md).
 

@@ -1,24 +1,7 @@
+// Inicio fase 0: referencias, constantes, estado y telemetría
 let productosInventarioUI = [];
-
-function dineroInventarioUI(valor) {
-    return new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" }).format(Number(valor || 0));
-}
-function escaparInventarioUI(valor) {
-    return String(valor ?? "")
-        .replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;")
-        .replaceAll('"', "&quot;").replaceAll("'", "&#039;");
-}
-function verificarTotalesInventarioUI(productos, totalUnidades, valorTotalCentavos) {
-    const unidadesRecalculadas = (productos || []).reduce(function(total, p) { return total + Number(p.cantidad || 0); }, 0);
-    const valorRecalculado = (productos || []).reduce(function(total, p) { return total + Number(p.valorInventarioCentavos || 0); }, 0);
-    const nivel1 = Math.abs(unidadesRecalculadas - totalUnidades) < 1e-9;
-    const nivel2 = valorRecalculado === valorTotalCentavos;
-    const nivel3 = (productos || []).every(function(p) {
-        return verificarEstadoInventarioTresNiveles(p, "Render " + p.sku).valido;
-    });
-    if (!(nivel1 && nivel2 && nivel3)) throw new Error("El resumen de inventario no superó la triple verificación.");
-    return true;
-}
+// Fin fase 0
+// Inicio fase 1: entrada (lectura y normalización Zero-Trust)
 async function cargarResumenInventarioUI() {
     const movimientos = await obtenerMovimientosBD();
     const reconstruccion = construirMapaInventarioDesdeMovimientos(movimientos);
@@ -44,6 +27,18 @@ async function cargarResumenInventarioUI() {
     graficoRanking(document.getElementById("inventario-ranking"), productosInventarioUI.map(p => ({ nombre: p.descripcion || p.sku, valor: inventarioADolares(Number(p.valorInventarioCentavos || 0)) })), { maximo: 6, vacio: "Sin inventario disponible." });
     document.getElementById("inventario-sin-registros").style.display = productosInventarioUI.length ? "none" : "block";
 }
+// Fin fase 1
+// Inicio fase 3: procesamiento (cálculo y transformación)
+function dineroInventarioUI(valor) {
+    return new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" }).format(Number(valor || 0));
+}
+function escaparInventarioUI(valor) {
+    return String(valor ?? "")
+        .replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;")
+        .replaceAll('"', "&quot;").replaceAll("'", "&#039;");
+}
+// Fin fase 3
+// Inicio fase 4: escritura y salida (persistencia, interfaz y eventos)
 async function actualizarInventarioUI(propagarError) {
     const boton = document.getElementById("actualizar-inventario");
     boton.disabled = true;
@@ -63,6 +58,21 @@ async function actualizarInventarioUI(propagarError) {
         boton.setAttribute("aria-busy", "false");
     }
 }
+// Fin fase 4
+// Inicio fase 5: verificación y recuperación (relectura, controles y reversión)
+function verificarTotalesInventarioUI(productos, totalUnidades, valorTotalCentavos) {
+    const unidadesRecalculadas = (productos || []).reduce(function(total, p) { return total + Number(p.cantidad || 0); }, 0);
+    const valorRecalculado = (productos || []).reduce(function(total, p) { return total + Number(p.valorInventarioCentavos || 0); }, 0);
+    const nivel1 = Math.abs(unidadesRecalculadas - totalUnidades) < 1e-9;
+    const nivel2 = valorRecalculado === valorTotalCentavos;
+    const nivel3 = (productos || []).every(function(p) {
+        return verificarEstadoInventarioTresNiveles(p, "Render " + p.sku).valido;
+    });
+    if (!(nivel1 && nivel2 && nivel3)) throw new Error("El resumen de inventario no superó la triple verificación.");
+    return true;
+}
+// Fin fase 5
+// Inicio fase 6: orquestación y arranque (casos de uso, conexión de eventos e inicio)
 function refrescarInventarioDesdeEvento() {return actualizarInventarioUI(true);}
 registrarConsumidorContable("inventario",refrescarInventarioDesdeEvento);
 async function iniciarInventarioUI() {
@@ -75,3 +85,4 @@ iniciarInventarioUI().catch(function(error) {
     mensaje.textContent = "No se pudo iniciar Inventario: " + error.message;
     mensaje.className = "mensaje-movimiento error";
 });
+// Fin fase 6

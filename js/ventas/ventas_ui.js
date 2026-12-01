@@ -1,7 +1,20 @@
+// Inicio fase 0: referencias, constantes, estado y telemetría
 let tercerosVentas = [];
 let inventarioVentas = [];
 let ventaEnEdicionId = null;
-
+// Fin fase 0
+// Inicio fase 1: entrada (lectura y normalización Zero-Trust)
+function obtenerLineasVentaUI() {
+    return Array.from(document.querySelectorAll("#cuerpo-lineas-venta tr")).map(function(tr) {
+        return {
+            sku: tr.querySelector(".venta-sku").value,
+            cantidad: tr.querySelector(".venta-cantidad").value,
+            precioUnitario: tr.querySelector(".venta-precio").value
+        };
+    });
+}
+// Fin fase 1
+// Inicio fase 3: procesamiento (cálculo y transformación)
 function dineroVenta(valor) {
     return new Intl.NumberFormat("es-SV", { style: "currency", currency: "USD" }).format(Number(valor || 0));
 }
@@ -20,6 +33,8 @@ function fechaLocalISOVenta() {
     const d = String(fecha.getDate()).padStart(2, "0");
     return y + "-" + m + "-" + d;
 }
+// Fin fase 3
+// Inicio fase 4: escritura y salida (persistencia, interfaz y eventos)
 function bloquearBotonVenta(boton, bloqueado) {
     if (!boton) return;
     boton.disabled = Boolean(bloqueado);
@@ -66,15 +81,6 @@ function nuevaFilaVenta(datos) {
     document.getElementById("cuerpo-lineas-venta").appendChild(tr);
     llenarProductos();
     actualizarTotalesVenta();
-}
-function obtenerLineasVentaUI() {
-    return Array.from(document.querySelectorAll("#cuerpo-lineas-venta tr")).map(function(tr) {
-        return {
-            sku: tr.querySelector(".venta-sku").value,
-            cantidad: tr.querySelector(".venta-cantidad").value,
-            precioUnitario: tr.querySelector(".venta-precio").value
-        };
-    });
 }
 function actualizarTotalesVenta() {
     try {
@@ -159,6 +165,8 @@ async function iniciarEdicionVentaUI(evento) {
     document.getElementById("mensaje-ventas").textContent = "Editando venta " + venta.documento + ". Los cambios recalcularán ingreso, IVA, inventario, costo y F07.";
     document.getElementById("form-venta").scrollIntoView({ behavior: "smooth", block: "start" });
 }
+// Fin fase 4
+// Inicio fase 6: orquestación y arranque (casos de uso, conexión de eventos e inicio)
 async function eliminarVentaUI(evento) {
     const boton = evento.currentTarget;
     const id = boton.dataset.id;
@@ -253,3 +261,4 @@ async function iniciarVentas() {
     await refrescarVentas();
 }
 document.addEventListener("DOMContentLoaded", iniciarVentas);
+// Fin fase 6

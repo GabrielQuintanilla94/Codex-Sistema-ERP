@@ -1,3 +1,4 @@
+// Inicio fase 1: entrada (lectura y normalización Zero-Trust)
 function parsearCSV(texto, separadorForzado) {
     const entrada = String(texto || "").replace(/^\uFEFF/, "");
     const candidatos = separadorForzado ? [separadorForzado] : [";", ","];
@@ -33,6 +34,8 @@ function parsearCSVConSeparador(entrada, separador) {
     }
     return filas;
 }
+// Fin fase 1
+// Inicio fase 3: procesamiento (cálculo y transformación)
 function convertirCSVAObjetos(texto) {
     const filas = parsearCSV(texto);
     if (filas.length < 2) return [];
@@ -52,3 +55,4 @@ function agruparPorDocumento(registros, claveExtra) {
     });
     return Array.from(mapa.values());
 }
+// Fin fase 3

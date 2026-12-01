@@ -1,3 +1,4 @@
+// Inicio fase 0: referencias, constantes, estado y telemetría
 const manejadoresEventos = new Map();
 const telemetriaEventos = {
     publicados: 0,
@@ -8,16 +9,8 @@ const telemetriaEventos = {
 const canalEventosContables = typeof BroadcastChannel === "function"
     ? new BroadcastChannel("libro-diario-eventos")
     : null;
-function suscribirEventoContable(tipo, manejador) {
-    if (!Object.values(TIPOS_EVENTOS).includes(tipo) || typeof manejador !== "function") {
-        throw new Error("La suscripción al evento no es válida.");
-    }
-    if (!manejadoresEventos.has(tipo)) manejadoresEventos.set(tipo, new Set());
-    manejadoresEventos.get(tipo).add(manejador);
-    return function() {
-        manejadoresEventos.get(tipo).delete(manejador);
-    };
-}
+// Fin fase 0
+// Inicio fase 4: escritura y salida (persistencia, interfaz y eventos)
 async function despacharEventoContable(evento) {
     if (!validarEventoContable(evento)) {
         telemetriaEventos.fallidos++;
@@ -46,6 +39,18 @@ async function publicarEventoContable(tipo, entidad, entidadId, datos) {
     telemetriaEventos.ultimoTipo = evento.tipo;
     return evento;
 }
+// Fin fase 4
+// Inicio fase 6: orquestación y arranque (casos de uso, conexión de eventos e inicio)
+function suscribirEventoContable(tipo, manejador) {
+    if (!Object.values(TIPOS_EVENTOS).includes(tipo) || typeof manejador !== "function") {
+        throw new Error("La suscripción al evento no es válida.");
+    }
+    if (!manejadoresEventos.has(tipo)) manejadoresEventos.set(tipo, new Set());
+    manejadoresEventos.get(tipo).add(manejador);
+    return function() {
+        manejadoresEventos.get(tipo).delete(manejador);
+    };
+}
 if (canalEventosContables) {
     canalEventosContables.onmessage = function(mensaje) {
         despacharEventoContable(mensaje.data).catch(function(error) {
@@ -53,3 +58,4 @@ if (canalEventosContables) {
         });
     };
 }
+// Fin fase 6

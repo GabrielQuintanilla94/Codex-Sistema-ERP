@@ -1,3 +1,4 @@
+// Inicio fase 0: referencias, constantes, estado y telemetría
 const catalogoCuentas = [];
 let grafoCuentas = {};
 const telemetriaGrafo = {
@@ -10,6 +11,8 @@ function actualizarTelemetriaGrafo(resultado, nodosProcesados) {
     telemetriaGrafo.ultimoResultado = resultado;
     telemetriaGrafo.nodosProcesados = Number(nodosProcesados || 0);
 }
+// Fin fase 0
+// Inicio fase 1: entrada (lectura y normalización Zero-Trust)
 /*
 FASE 1
 A. Objetivo: recibir una colección de cuentas para construir el DAG.
@@ -26,6 +29,8 @@ function fase1EntradaGrafo(cuentas) {
     actualizarTelemetriaGrafo("Entrada recibida", entrada.length);
     return entrada;
 }
+// Fin fase 1
+// Inicio fase 2: validación (reglas Fail-Fast)
 /*
 FASE 2
 A. Objetivo: validar códigos y relaciones padre-hijo.
@@ -51,30 +56,6 @@ function fase2ValidarGrafo(cuentas) {
     }
     actualizarTelemetriaGrafo("Catálogo validado", cuentas.length);
     return "";
-}
-/*
-FASE 3
-A. Objetivo: transformar las cuentas en una lista de adyacencia.
-B. Entrada (Zero-Trust): catálogo aprobado por la fase 2.
-C. Validación: aceptar únicamente relaciones con padre registrado.
-D. Procesamiento: crear nodos y conectar sus hijos.
-E. Decisión: conservar solo relaciones válidas.
-F. Recuperación: representar nodos sin hijos con una lista vacía.
-G. Verificación: cada código debe existir como clave del grafo.
-H. Telemetría: registrar la cantidad de nodos construidos.
-*/
-function fase3ProcesarGrafo(cuentas) {
-    const grafo = {};
-    cuentas.forEach(function(cuenta) {
-        grafo[cuenta.codigo] = [];
-    });
-    cuentas.forEach(function(cuenta) {
-        if (cuenta.padre && grafo[cuenta.padre]) {
-            grafo[cuenta.padre].push(cuenta.codigo);
-        }
-    });
-    actualizarTelemetriaGrafo("Grafo construido", Object.keys(grafo).length);
-    return grafo;
 }
 /*
 FASE 4
@@ -110,24 +91,41 @@ function detectarCiclo(grafo) {
     );
     return tieneCiclo;
 }
+function validarCuentaNueva(cuenta) {
+    if (buscarCuenta(cuenta.codigo)) return "El código ya existe.";
+    if (cuenta.padre && !buscarCuenta(cuenta.padre)) return "La cuenta padre no existe.";
+    if (cuenta.padre === cuenta.codigo) return "Una cuenta no puede ser su propio padre.";
+    const padre = cuenta.padre ? buscarCuenta(cuenta.padre) : null;
+    if (padre && padre.permiteMovimientos) {
+        return "Una cuenta auxiliar no puede recibir cuentas hijas.";
+    }
+    return "";
+}
+// Fin fase 2
+// Inicio fase 3: procesamiento (cálculo y transformación)
 /*
-FASE 5
-A. Objetivo: verificar y exponer un DAG utilizable.
-B. Entrada (Zero-Trust): catálogo y grafo procesados.
-C. Validación: confirmar cantidad de nodos y ausencia de ciclos.
-D. Procesamiento: comparar claves del grafo con cuentas del catálogo.
-E. Decisión: devolver verdadero solo si ambas estructuras coinciden.
-F. Recuperación: conservar el grafo previo cuando falle la verificación.
-G. Verificación: igualdad de tamaños y prueba final de ciclos.
-H. Telemetría: registrar el resultado final.
+FASE 3
+A. Objetivo: transformar las cuentas en una lista de adyacencia.
+B. Entrada (Zero-Trust): catálogo aprobado por la fase 2.
+C. Validación: aceptar únicamente relaciones con padre registrado.
+D. Procesamiento: crear nodos y conectar sus hijos.
+E. Decisión: conservar solo relaciones válidas.
+F. Recuperación: representar nodos sin hijos con una lista vacía.
+G. Verificación: cada código debe existir como clave del grafo.
+H. Telemetría: registrar la cantidad de nodos construidos.
 */
-function fase5VerificarGrafo(cuentas, grafo) {
-    const verificado = Object.keys(grafo).length === cuentas.length && !detectarCiclo(grafo);
-    actualizarTelemetriaGrafo(
-        verificado ? "Grafo verificado" : "Grafo no verificado",
-        cuentas.length
-    );
-    return verificado;
+function fase3ProcesarGrafo(cuentas) {
+    const grafo = {};
+    cuentas.forEach(function(cuenta) {
+        grafo[cuenta.codigo] = [];
+    });
+    cuentas.forEach(function(cuenta) {
+        if (cuenta.padre && grafo[cuenta.padre]) {
+            grafo[cuenta.padre].push(cuenta.codigo);
+        }
+    });
+    actualizarTelemetriaGrafo("Grafo construido", Object.keys(grafo).length);
+    return grafo;
 }
 function construirGrafo(cuentas) {
     const entrada = fase1EntradaGrafo(cuentas);
@@ -138,7 +136,6 @@ function construirGrafo(cuentas) {
     }
     return fase3ProcesarGrafo(entrada);
 }
-grafoCuentas = construirGrafo(catalogoCuentas);
 function buscarCuenta(codigo) {
     return catalogoCuentas.find(function(cuenta) {
         return cuenta.codigo === codigo;
@@ -162,16 +159,35 @@ function recorrerBFS(codigoInicial) {
     actualizarTelemetriaGrafo("Recorrido BFS completado", resultado.length);
     return resultado;
 }
-function validarCuentaNueva(cuenta) {
-    if (buscarCuenta(cuenta.codigo)) return "El código ya existe.";
-    if (cuenta.padre && !buscarCuenta(cuenta.padre)) return "La cuenta padre no existe.";
-    if (cuenta.padre === cuenta.codigo) return "Una cuenta no puede ser su propio padre.";
-    const padre = cuenta.padre ? buscarCuenta(cuenta.padre) : null;
-    if (padre && padre.permiteMovimientos) {
-        return "Una cuenta auxiliar no puede recibir cuentas hijas.";
-    }
-    return "";
+function obtenerCuentasAuxiliares() {
+    return catalogoCuentas.filter(function(cuenta) {
+        return cuenta.permiteMovimientos;
+    });
 }
+// Fin fase 3
+// Inicio fase 5: verificación y recuperación (relectura, controles y reversión)
+/*
+FASE 5
+A. Objetivo: verificar y exponer un DAG utilizable.
+B. Entrada (Zero-Trust): catálogo y grafo procesados.
+C. Validación: confirmar cantidad de nodos y ausencia de ciclos.
+D. Procesamiento: comparar claves del grafo con cuentas del catálogo.
+E. Decisión: devolver verdadero solo si ambas estructuras coinciden.
+F. Recuperación: conservar el grafo previo cuando falle la verificación.
+G. Verificación: igualdad de tamaños y prueba final de ciclos.
+H. Telemetría: registrar el resultado final.
+*/
+function fase5VerificarGrafo(cuentas, grafo) {
+    const verificado = Object.keys(grafo).length === cuentas.length && !detectarCiclo(grafo);
+    actualizarTelemetriaGrafo(
+        verificado ? "Grafo verificado" : "Grafo no verificado",
+        cuentas.length
+    );
+    return verificado;
+}
+// Fin fase 5
+// Inicio fase 6: orquestación y arranque (casos de uso, conexión de eventos e inicio)
+grafoCuentas = construirGrafo(catalogoCuentas);
 function agregarCuenta(cuenta) {
     const error = validarCuentaNueva(cuenta);
     if (error) return error;
@@ -186,8 +202,4 @@ function agregarCuenta(cuenta) {
     grafoCuentas = grafoPropuesto;
     return "";
 }
-function obtenerCuentasAuxiliares() {
-    return catalogoCuentas.filter(function(cuenta) {
-        return cuenta.permiteMovimientos;
-    });
-}
+// Fin fase 6

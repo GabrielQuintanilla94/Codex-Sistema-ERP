@@ -1,14 +1,37 @@
-// Fuente: manual aportado 700-DGII-MN-2021-26031, páginas impresas 5–20.
-function filtrarPorPeriodo(registros, periodo) {
-if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(String(periodo || ""))) throw new Error("Seleccione un período F07 válido.");
-return (registros || []).filter(function(r) { return String(r.fecha || "").slice(0, 7) === periodo; });
+// Inicio fase 1: entrada (lectura y normalización Zero-Trust)
+function fase1EntradaCierreIVA(periodo) {
+    const valor = String(periodo || "").trim();
+    if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(valor)) throw new Error("Seleccione un período válido.");
+    return { periodo: valor, referencia: "IVA-CIERRE-" + valor };
 }
-// Inicio fase 2 — Ninguna referencia interna se convierte en identidad fiscal.
+// Fin fase 1
+// Inicio fase 2: validación (reglas Fail-Fast)
 function validarDatosDTEF07(registro, tipoEsperado) {
 if (registro.claseDocumento !== "4") throw new Error("Identifique el documento fiscal de " + registro.documento + " antes de exportar. Este flujo exporta DTE 01/03; no convierte documentos físicos automáticamente.");
 const identidad = normalizarIdentificadoresFiscales(registro, tipoEsperado);
 normalizarFechaComercial(registro.fecha);
 return identidad;
+}
+async function fase2ValidarCierreIVA(entrada) {
+    const [compras, ventas, movimientos] = await Promise.all([obtenerComprasBD(), obtenerVentasBD(), obtenerMovimientosBD()]);
+    if (movimientos.some(function(m) { return String(m.referencia || "") === entrada.referencia; })) {
+        throw new Error("El cierre de IVA de " + entrada.periodo + " ya fue contabilizado.");
+    }
+    const comprasPeriodo = filtrarPorPeriodo(compras, entrada.periodo);
+    const ventasPeriodo = filtrarPorPeriodo(ventas, entrada.periodo);
+    const resumen = resumirIVA(comprasPeriodo, ventasPeriodo);
+    if (!resumen.verificacion?.valido || resumen.verificacion.niveles.length !== 3) throw new Error("El cierre no puede contabilizarse sin triple verificación del IVA.");
+    const credito = comercialACentavos(resumen.creditoFiscal);
+    const debito = comercialACentavos(resumen.debitoFiscal);
+    if (credito === 0 && debito === 0) throw new Error("No existen operaciones de IVA para el período seleccionado.");
+    return { entrada: entrada, comprasPeriodo: comprasPeriodo, ventasPeriodo: ventasPeriodo, movimientos: movimientos, resumen: resumen, credito: credito, debito: debito };
+}
+// Fin fase 2
+// Inicio fase 3: procesamiento (cálculo y transformación)
+// Fuente: manual aportado 700-DGII-MN-2021-26031, páginas impresas 5–20.
+function filtrarPorPeriodo(registros, periodo) {
+if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(String(periodo || ""))) throw new Error("Seleccione un período F07 válido.");
+return (registros || []).filter(function(r) { return String(r.fecha || "").slice(0, 7) === periodo; });
 }
 function identificadorTributarioF07(valor) {
 const texto = String(valor || "").replace(/[-/]/g, "").trim();
@@ -21,21 +44,12 @@ const centavos = comercialACentavos(valor);
 if (!Number.isSafeInteger(centavos)) throw new Error("El importe excede la precisión monetaria admitida.");
 return centavos;
 }
-function verificarImportesF07(registro, campoBase, campoIVA, cantidadDocumentos) {
-const base = importeF07(registro[campoBase]);
-const iva = importeF07(registro[campoIVA]);
-const total = importeF07(registro.total);
-if (base + iva !== total || Math.abs(Math.round(base * 13 / 100) - iva) > Math.max(1, Math.ceil((cantidadDocumentos || 1) / 2))) throw new Error("Base, IVA y total no coinciden en " + registro.documento + ".");
-return { base: base, iva: iva, total: total };
-}
 function clasificacionRentaF07(registro, campo, permitidos, inicio) {
 if (registro.fecha.slice(0, 7) < inicio) return "0";
 const valor = String(registro[campo] ?? "");
 if (!permitidos.includes(valor)) throw new Error("Revise " + campo + " para F07 en " + registro.documento + ".");
 return valor;
 }
-// Fin fase 2
-// Inicio fase 3 — Mapeo explícito de columnas del manual, sin I/O.
 function filaF07Compra(compra) {
 const identidad = validarDatosDTEF07(compra, "03");
 verificarImportesF07(compra, "comprasGravadas", "ivaCredito");
@@ -81,15 +95,6 @@ const suma = function(campo) { return comercialADolares(grupo.reduce(function(to
 return {...primero,cantidadDocumentos:grupo.length,ventasGravadas:suma("ventasGravadas"),ivaDebito:suma("ivaDebito"),total:suma("total"),ultimoCodigoGeneracion:ordenados[ordenados.length-1].codigoGeneracion};
 }).sort(function(a,b) { return a.fecha.localeCompare(b.fecha); });
 }
-// Fin fase 3
-// Inicio fase 5 — Comprobar estructura y duplicados antes de generar el archivo.
-function verificarFilaF07(fila, columnasEsperadas, nombreAnexo) {
-if (!Array.isArray(fila) || fila.length !== columnasEsperadas) throw new Error(nombreAnexo + " no cumple la cantidad esperada de columnas (" + columnasEsperadas + ").");
-if (fila.some(function(valor) { return typeof valor !== "string" || /[\r\n]/.test(valor); })) throw new Error(nombreAnexo + " contiene un campo inválido o un salto de línea.");
-const limites = columnasEsperadas === 21 ? [[3,100],[4,14]] : columnasEsperadas === 20 ? [[3,100],[4,100],[5,100],[6,100],[7,14]] : [[3,100],[4,100],[5,100],[6,100],[7,100],[8,100],[9,14]];
-if (limites.some(function(par) { return fila[par[0]].length > par[1]; })) throw new Error(nombreAnexo + " supera la longitud de un identificador.");
-return true;
-}
 function generarCSVF07Verificado(registros, periodo, filtro, mapper, columnas, nombreAnexo) {
 const seleccionados = filtrarPorPeriodo(registros, periodo).filter(filtro || function() { return true; });
 const codigos = new Set();
@@ -105,27 +110,6 @@ return construirCSVSinEncabezados(filas);
 function generarCSVF07Compras(compras, periodo) { return generarCSVF07Verificado(compras,periodo,null,filaF07Compra,21,"Anexo 3 Compras"); }
 function generarCSVF07VentasContribuyentes(ventas, periodo) { return generarCSVF07Verificado(ventas,periodo,function(v) { return v.tipoCliente === "CONTRIBUYENTE"; },filaF07VentaContribuyente,20,"Anexo 1 Ventas a contribuyentes"); }
 function generarCSVF07VentasConsumidorFinal(ventas, periodo) { return generarCSVF07Verificado(ventas,periodo,function(v) { return v.tipoCliente === "CONSUMIDOR_FINAL"; },filaF07VentaConsumidorFinal,23,"Anexo 2 Ventas a consumidor final"); }
-// Fin fase 5
-/* ALGORITMIA 5 FASES — cierre mensual de IVA. */
-function fase1EntradaCierreIVA(periodo) {
-    const valor = String(periodo || "").trim();
-    if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(valor)) throw new Error("Seleccione un período válido.");
-    return { periodo: valor, referencia: "IVA-CIERRE-" + valor };
-}
-async function fase2ValidarCierreIVA(entrada) {
-    const [compras, ventas, movimientos] = await Promise.all([obtenerComprasBD(), obtenerVentasBD(), obtenerMovimientosBD()]);
-    if (movimientos.some(function(m) { return String(m.referencia || "") === entrada.referencia; })) {
-        throw new Error("El cierre de IVA de " + entrada.periodo + " ya fue contabilizado.");
-    }
-    const comprasPeriodo = filtrarPorPeriodo(compras, entrada.periodo);
-    const ventasPeriodo = filtrarPorPeriodo(ventas, entrada.periodo);
-    const resumen = resumirIVA(comprasPeriodo, ventasPeriodo);
-    if (!resumen.verificacion?.valido || resumen.verificacion.niveles.length !== 3) throw new Error("El cierre no puede contabilizarse sin triple verificación del IVA.");
-    const credito = comercialACentavos(resumen.creditoFiscal);
-    const debito = comercialACentavos(resumen.debitoFiscal);
-    if (credito === 0 && debito === 0) throw new Error("No existen operaciones de IVA para el período seleccionado.");
-    return { entrada: entrada, comprasPeriodo: comprasPeriodo, ventasPeriodo: ventasPeriodo, movimientos: movimientos, resumen: resumen, credito: credito, debito: debito };
-}
 function fase3ProcesarCierreIVA(validacion) {
     const partida = [];
     const periodo = validacion.entrada.periodo;
@@ -148,13 +132,31 @@ function fase3ProcesarCierreIVA(validacion) {
     validarPartidaComercial(movimiento);
     return { ...validacion, movimiento: movimiento };
 }
+// Fin fase 3
+// Inicio fase 4: escritura y salida (persistencia, interfaz y eventos)
 async function fase4PersistirCierreIVA(proceso) {
     await aplicarCambioContableBD([{ almacen: ALMACEN_MOVIMIENTOS, accion: "agregar", valor: proceso.movimiento }], proceso.movimientos);
     return proceso;
 }
+// Fin fase 4
+// Inicio fase 5: verificación y recuperación (relectura, controles y reversión)
+function verificarImportesF07(registro, campoBase, campoIVA, cantidadDocumentos) {
+const base = importeF07(registro[campoBase]);
+const iva = importeF07(registro[campoIVA]);
+const total = importeF07(registro.total);
+if (base + iva !== total || Math.abs(Math.round(base * 13 / 100) - iva) > Math.max(1, Math.ceil((cantidadDocumentos || 1) / 2))) throw new Error("Base, IVA y total no coinciden en " + registro.documento + ".");
+return { base: base, iva: iva, total: total };
+}
+function verificarFilaF07(fila, columnasEsperadas, nombreAnexo) {
+if (!Array.isArray(fila) || fila.length !== columnasEsperadas) throw new Error(nombreAnexo + " no cumple la cantidad esperada de columnas (" + columnasEsperadas + ").");
+if (fila.some(function(valor) { return typeof valor !== "string" || /[\r\n]/.test(valor); })) throw new Error(nombreAnexo + " contiene un campo inválido o un salto de línea.");
+const limites = columnasEsperadas === 21 ? [[3,100],[4,14]] : columnasEsperadas === 20 ? [[3,100],[4,100],[5,100],[6,100],[7,14]] : [[3,100],[4,100],[5,100],[6,100],[7,100],[8,100],[9,14]];
+if (limites.some(function(par) { return fila[par[0]].length > par[1]; })) throw new Error(nombreAnexo + " supera la longitud de un identificador.");
+return true;
+}
 async function fase5VerificarCierreIVA(proceso) {
     let guardado;
-// Inicio fase 5 — Verificar contenido completo, no solo existencia/referencia.
+// Verificar contenido completo, no solo existencia/referencia.
 try {
 const movimientos = await obtenerMovimientosBD();
 guardado = movimientos.find(function(m) { return Number(m.id) === Number(proceso.movimiento.id); });
@@ -164,7 +166,6 @@ validarPartidaComercial(guardado);
 await eliminarMovimientoBD(proceso.movimiento.id);
 throw error;
 }
-// Fin fase 5
     if (typeof publicarEventoContable === "function" && typeof TIPOS_EVENTOS !== "undefined" && TIPOS_EVENTOS.IVA_CERRADO) {
         await publicarEventoContable(TIPOS_EVENTOS.IVA_CERRADO, "iva", proceso.entrada.periodo, {
             periodo: proceso.entrada.periodo,
@@ -177,6 +178,8 @@ throw error;
     }
     return { movimiento: guardado, resumen: proceso.resumen };
 }
+// Fin fase 5
+// Inicio fase 6: orquestación y arranque (casos de uso, conexión de eventos e inicio)
 async function contabilizarCierreIVA(periodo) {
 return ejecutarConBloqueoContable(async function() {
     // FASE 1 — Entrada normalizada.
@@ -191,3 +194,4 @@ return ejecutarConBloqueoContable(async function() {
     return fase5VerificarCierreIVA(proceso);
 });
 }
+// Fin fase 6

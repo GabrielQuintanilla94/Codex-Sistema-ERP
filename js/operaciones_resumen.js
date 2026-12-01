@@ -1,3 +1,18 @@
+// Inicio fase 0: referencias, constantes, estado y telemetría
+// Inicio consulta mensual — Estado de presentación; no modifica operaciones.
+const OPS_PERIODO_STORAGE = "erp:operaciones:periodo";
+let opsPeriodoSeleccionado = "";
+let opsPeriodoPreferido = "";
+let opsResumenEnCurso = null;
+let opsResumenPendiente = false;
+// Fin fase 0
+// Inicio fase 1: entrada (lectura y normalización Zero-Trust)
+function opsObtenerPeriodoConsulta() {return opsPeriodoSeleccionado || opsPeriodoPreferido || opsPeriodoActual();}
+// Fin fase 1
+// Inicio fase 2: validación (reglas Fail-Fast)
+function opsPeriodoValido(periodo) {return /^\d{4}-(0[1-9]|1[0-2])$/.test(String(periodo || ""));}
+// Fin fase 2
+// Inicio fase 3: procesamiento (cálculo y transformación)
 function opsDinero(valor) {
     return new Intl.NumberFormat("es-SV", { style: "currency", currency: "USD" }).format(Number(valor || 0));
 }
@@ -5,24 +20,17 @@ function opsPeriodoActual() {
     const f = new Date();
     return f.getFullYear() + "-" + String(f.getMonth() + 1).padStart(2, "0");
 }
+function opsElegirPeriodo(compras,ventas) {
+if(opsPeriodoPreferido)return opsPeriodoPreferido;
+return compras.concat(ventas).reduce(function(ultimo,registro) {const periodo=String(registro.fecha || "").slice(0,7);return opsPeriodoValido(periodo)&&periodo>ultimo?periodo:ultimo;},"") || opsPeriodoActual();
+}
+// Fin fase 3
+// Inicio fase 4: escritura y salida (persistencia, interfaz y eventos)
 function opsCambiarTab(nombre, actualizarHash) {
     const valido = ["compras", "ventas", "impuestos"].includes(nombre) ? nombre : "compras";
     document.querySelectorAll(".module-tab").forEach(function(b) { b.classList.toggle("activo", b.dataset.tab === valido); });
     document.querySelectorAll(".module-panel").forEach(function(p) { p.classList.toggle("activo", p.dataset.panel === valido); });
     if (actualizarHash) history.replaceState(null, "", "#" + valido);
-}
-// Inicio consulta mensual — Estado de presentación; no modifica operaciones.
-const OPS_PERIODO_STORAGE = "erp:operaciones:periodo";
-let opsPeriodoSeleccionado = "";
-let opsPeriodoPreferido = "";
-let opsResumenEnCurso = null;
-let opsResumenPendiente = false;
-function opsPeriodoValido(periodo) {return /^\d{4}-(0[1-9]|1[0-2])$/.test(String(periodo || ""));}
-try {const guardado=localStorage.getItem(OPS_PERIODO_STORAGE);if(opsPeriodoValido(guardado))opsPeriodoPreferido=guardado;} catch {}
-function opsObtenerPeriodoConsulta() {return opsPeriodoSeleccionado || opsPeriodoPreferido || opsPeriodoActual();}
-function opsElegirPeriodo(compras,ventas) {
-if(opsPeriodoPreferido)return opsPeriodoPreferido;
-return compras.concat(ventas).reduce(function(ultimo,registro) {const periodo=String(registro.fecha || "").slice(0,7);return opsPeriodoValido(periodo)&&periodo>ultimo?periodo:ultimo;},"") || opsPeriodoActual();
 }
 function opsMostrarError(error) {
 const mensaje=document.getElementById("ops-mensaje-periodo");
@@ -31,6 +39,9 @@ mensaje.textContent=error.message || String(error);mensaje.hidden=false;
 async function opsRefrescarListados() {
 await Promise.all([refrescarCompras(),refrescarVentas(),recargarDatosImpuestos(),refrescarInventarioVenta()]);
 }
+// Fin fase 4
+// Inicio fase 6: orquestación y arranque (casos de uso, conexión de eventos e inicio)
+try {const guardado=localStorage.getItem(OPS_PERIODO_STORAGE);if(opsPeriodoValido(guardado))opsPeriodoPreferido=guardado;} catch {}
 async function opsRefrescarResumen() {
 opsResumenPendiente=true;
 if(opsResumenEnCurso)return opsResumenEnCurso;
@@ -79,3 +90,4 @@ document.getElementById("periodo-iva").addEventListener("change",function(evento
 opsRefrescarResumen().catch(opsMostrarError);
 });
 window.addEventListener("erp:data-updated",function(){opsRefrescarResumen().catch(opsMostrarError);});
+// Fin fase 6

@@ -1,3 +1,4 @@
+// Inicio fase 0: referencias, constantes, estado y telemetría
 const telemetriaWorker = {
     archivosProcesados: 0,
     partidasValidas: 0,
@@ -9,6 +10,8 @@ function actualizarTelemetriaWorker(resultado, validas, rechazadas) {
     telemetriaWorker.partidasValidas = Number(validas || 0);
     telemetriaWorker.partidasRechazadas = Number(rechazadas || 0);
 }
+// Fin fase 0
+// Inicio fase 1: entrada (lectura y normalización Zero-Trust)
 function normalizarNombre(texto) {
     return String(texto || "")
         .replace(/^\uFEFF/, "")
@@ -16,40 +19,6 @@ function normalizarNombre(texto) {
         .replace(/[\u0300-\u036f]/g, "")
         .replace(/[^a-zA-Z0-9]/g, "")
         .toLowerCase();
-}
-function analizarCSVConSeparador(texto, separador) {
-    const filas = [];
-    let fila = [];
-    let campo = "";
-    let entreComillas = false;
-    const contenido = String(texto || "").replace(/^\uFEFF/, "");
-    for (let indice = 0; indice < contenido.length; indice++) {
-        const caracter = contenido[indice];
-        const siguiente = contenido[indice + 1];
-        if (caracter === '"') {
-            if (entreComillas && siguiente === '"') {
-                campo += '"';
-                indice++;
-            } else {
-                entreComillas = !entreComillas;
-            }
-        } else if (caracter === separador && !entreComillas) {
-            fila.push(campo.trim());
-            campo = "";
-        } else if ((caracter === "\n" || caracter === "\r") && !entreComillas) {
-            if (caracter === "\r" && siguiente === "\n") indice++;
-            fila.push(campo.trim());
-            campo = "";
-            if (fila.some(function(valor) { return valor !== ""; })) filas.push(fila);
-            fila = [];
-        } else {
-            campo += caracter;
-        }
-    }
-    fila.push(campo.trim());
-    if (fila.some(function(valor) { return valor !== ""; })) filas.push(fila);
-    if (entreComillas) throw new Error("El archivo contiene comillas sin cerrar.");
-    return filas;
 }
 function detectarSeparadorCSV(texto, separadorForzado) {
     if (separadorForzado === "," || separadorForzado === ";") return separadorForzado;
@@ -73,60 +42,35 @@ function detectarSeparadorCSV(texto, separadorForzado) {
     }
     return candidatos[0].separador;
 }
-function analizarCSV(texto, separadorForzado) {
-    const separador = detectarSeparadorCSV(texto, separadorForzado);
-    return analizarCSVConSeparador(texto, separador);
+/*
+FASE 1
+A. Objetivo: recibir el mensaje enviado al Web Worker.
+B. Entrada (Zero-Trust): texto CSV, cuentas y duplicados provenientes de la interfaz.
+C. Validación: todavía no se confía en tipos ni contenido.
+D. Procesamiento: normalizar valores básicos y colecciones.
+E. Decisión: enviar una entrada uniforme a la fase 2.
+F. Recuperación: sustituir valores ausentes por cadenas o listas vacías.
+G. Verificación: devolver siempre las cinco propiedades esperadas.
+H. Telemetría: registrar la recepción del archivo.
+*/
+function fase1EntradaWorker(evento) {
+    actualizarTelemetriaWorker("Entrada recibida", 0, 0);
+    return {
+        textoCSV: String(evento.data.textoCSV || ""),
+        cuentas: Array.isArray(evento.data.cuentas) ? evento.data.cuentas : [],
+        numerosExistentes: Array.isArray(evento.data.numerosExistentes)
+            ? evento.data.numerosExistentes
+            : [],
+        referenciasExistentes: Array.isArray(evento.data.referenciasExistentes)
+            ? evento.data.referenciasExistentes
+            : [],
+        separadorCSV: evento.data.separadorCSV === "," || evento.data.separadorCSV === ";"
+            ? evento.data.separadorCSV
+            : ""
+    };
 }
-function fechaCalendarioValida(anio, mes, dia) {
-    const fecha = new Date(Date.UTC(anio, mes - 1, dia));
-    return fecha.getUTCFullYear() === anio &&
-        fecha.getUTCMonth() === mes - 1 &&
-        fecha.getUTCDate() === dia;
-}
-function convertirFecha(valor) {
-    const fecha = String(valor || "").trim();
-    let partes;
-    if (/^\d{4}-\d{2}-\d{2}$/.test(fecha)) {
-        partes = fecha.split("-").map(Number);
-    } else if (/^\d{1,2}\/\d{1,2}\/\d{4}$/.test(fecha)) {
-        const partesEntrada = fecha.split("/").map(Number);
-        // Fecha local del ERP: D/M/YYYY; los archivos sin ambigüedad pueden usar ISO.
-        partes = [partesEntrada[2], partesEntrada[1], partesEntrada[0]];
-    } else {
-        return "";
-    }
-    if (!fechaCalendarioValida(partes[0], partes[1], partes[2])) return "";
-    return String(partes[0]).padStart(4, "0") + "-" +
-        String(partes[1]).padStart(2, "0") + "-" +
-        String(partes[2]).padStart(2, "0");
-}
-function convertirCentavos(valor) {
-    let limpio = String(valor || "")
-        .replace(/\$/g, "")
-        .replace(/\s/g, "")
-        .trim();
-    if (limpio === "") return 0;
-    if (limpio.includes(",") && limpio.includes(".")) {
-        if (limpio.lastIndexOf(",") > limpio.lastIndexOf(".")) {
-            limpio = limpio.replace(/\./g, "").replace(",", ".");
-        } else {
-            limpio = limpio.replace(/,/g, "");
-        }
-    } else if (limpio.includes(",")) {
-        limpio = limpio.replace(",", ".");
-    }
-    const numero = Number(limpio);
-    return Number.isFinite(numero) ? Math.round(numero * 100) : NaN;
-}
-function agruparPorPartida(registros) {
-    const grupos = new Map();
-    registros.forEach(function(registro) {
-        const numero = registro.numeroPartida;
-        if (!grupos.has(numero)) grupos.set(numero, []);
-        grupos.get(numero).push(registro);
-    });
-    return grupos;
-}
+// Fin fase 1
+// Inicio fase 2: validación (reglas Fail-Fast)
 function validarGrupo(numero, lineas, cuentasPorCodigo, numerosExistentes, referenciasExistentes) {
     const errores = [];
     const primera = lineas[0];
@@ -257,33 +201,6 @@ function validarGrupo(numero, lineas, cuentasPorCodigo, numerosExistentes, refer
     };
 }
 /*
-FASE 1
-A. Objetivo: recibir el mensaje enviado al Web Worker.
-B. Entrada (Zero-Trust): texto CSV, cuentas y duplicados provenientes de la interfaz.
-C. Validación: todavía no se confía en tipos ni contenido.
-D. Procesamiento: normalizar valores básicos y colecciones.
-E. Decisión: enviar una entrada uniforme a la fase 2.
-F. Recuperación: sustituir valores ausentes por cadenas o listas vacías.
-G. Verificación: devolver siempre las cinco propiedades esperadas.
-H. Telemetría: registrar la recepción del archivo.
-*/
-function fase1EntradaWorker(evento) {
-    actualizarTelemetriaWorker("Entrada recibida", 0, 0);
-    return {
-        textoCSV: String(evento.data.textoCSV || ""),
-        cuentas: Array.isArray(evento.data.cuentas) ? evento.data.cuentas : [],
-        numerosExistentes: Array.isArray(evento.data.numerosExistentes)
-            ? evento.data.numerosExistentes
-            : [],
-        referenciasExistentes: Array.isArray(evento.data.referenciasExistentes)
-            ? evento.data.referenciasExistentes
-            : [],
-        separadorCSV: evento.data.separadorCSV === "," || evento.data.separadorCSV === ";"
-            ? evento.data.separadorCSV
-            : ""
-    };
-}
-/*
 FASE 2
 A. Objetivo: validar la estructura física del CSV.
 B. Entrada (Zero-Trust): texto normalizado, todavía no confiable.
@@ -328,6 +245,96 @@ function fase2ValidarWorker(entrada) {
     actualizarTelemetriaWorker("Estructura CSV validada", 0, 0);
     return { filas: filas, posiciones: posiciones };
 }
+// Fin fase 2
+// Inicio fase 3: procesamiento (cálculo y transformación)
+function analizarCSVConSeparador(texto, separador) {
+    const filas = [];
+    let fila = [];
+    let campo = "";
+    let entreComillas = false;
+    const contenido = String(texto || "").replace(/^\uFEFF/, "");
+    for (let indice = 0; indice < contenido.length; indice++) {
+        const caracter = contenido[indice];
+        const siguiente = contenido[indice + 1];
+        if (caracter === '"') {
+            if (entreComillas && siguiente === '"') {
+                campo += '"';
+                indice++;
+            } else {
+                entreComillas = !entreComillas;
+            }
+        } else if (caracter === separador && !entreComillas) {
+            fila.push(campo.trim());
+            campo = "";
+        } else if ((caracter === "\n" || caracter === "\r") && !entreComillas) {
+            if (caracter === "\r" && siguiente === "\n") indice++;
+            fila.push(campo.trim());
+            campo = "";
+            if (fila.some(function(valor) { return valor !== ""; })) filas.push(fila);
+            fila = [];
+        } else {
+            campo += caracter;
+        }
+    }
+    fila.push(campo.trim());
+    if (fila.some(function(valor) { return valor !== ""; })) filas.push(fila);
+    if (entreComillas) throw new Error("El archivo contiene comillas sin cerrar.");
+    return filas;
+}
+function analizarCSV(texto, separadorForzado) {
+    const separador = detectarSeparadorCSV(texto, separadorForzado);
+    return analizarCSVConSeparador(texto, separador);
+}
+function fechaCalendarioValida(anio, mes, dia) {
+    const fecha = new Date(Date.UTC(anio, mes - 1, dia));
+    return fecha.getUTCFullYear() === anio &&
+        fecha.getUTCMonth() === mes - 1 &&
+        fecha.getUTCDate() === dia;
+}
+function convertirFecha(valor) {
+    const fecha = String(valor || "").trim();
+    let partes;
+    if (/^\d{4}-\d{2}-\d{2}$/.test(fecha)) {
+        partes = fecha.split("-").map(Number);
+    } else if (/^\d{1,2}\/\d{1,2}\/\d{4}$/.test(fecha)) {
+        const partesEntrada = fecha.split("/").map(Number);
+        // Fecha local del ERP: D/M/YYYY; los archivos sin ambigüedad pueden usar ISO.
+        partes = [partesEntrada[2], partesEntrada[1], partesEntrada[0]];
+    } else {
+        return "";
+    }
+    if (!fechaCalendarioValida(partes[0], partes[1], partes[2])) return "";
+    return String(partes[0]).padStart(4, "0") + "-" +
+        String(partes[1]).padStart(2, "0") + "-" +
+        String(partes[2]).padStart(2, "0");
+}
+function convertirCentavos(valor) {
+    let limpio = String(valor || "")
+        .replace(/\$/g, "")
+        .replace(/\s/g, "")
+        .trim();
+    if (limpio === "") return 0;
+    if (limpio.includes(",") && limpio.includes(".")) {
+        if (limpio.lastIndexOf(",") > limpio.lastIndexOf(".")) {
+            limpio = limpio.replace(/\./g, "").replace(",", ".");
+        } else {
+            limpio = limpio.replace(/,/g, "");
+        }
+    } else if (limpio.includes(",")) {
+        limpio = limpio.replace(",", ".");
+    }
+    const numero = Number(limpio);
+    return Number.isFinite(numero) ? Math.round(numero * 100) : NaN;
+}
+function agruparPorPartida(registros) {
+    const grupos = new Map();
+    registros.forEach(function(registro) {
+        const numero = registro.numeroPartida;
+        if (!grupos.has(numero)) grupos.set(numero, []);
+        grupos.get(numero).push(registro);
+    });
+    return grupos;
+}
 /*
 FASE 3
 A. Objetivo: transformar filas CSV en registros y grupos contables.
@@ -370,6 +377,8 @@ function fase3ProcesarWorker(entrada, estructura) {
         referenciasExistentes: referenciasExistentes
     };
 }
+// Fin fase 3
+// Inicio fase 4: escritura y salida (persistencia, interfaz y eventos)
 /*
 FASE 4
 A. Objetivo: decidir qué grupos cumplen las reglas contables.
@@ -422,6 +431,8 @@ function fase4DecidirWorker(procesamiento) {
     );
     return resultados;
 }
+// Fin fase 4
+// Inicio fase 5: verificación y recuperación (relectura, controles y reversión)
 /*
 FASE 5
 A. Objetivo: verificar y devolver un resultado completo a la interfaz.
@@ -463,6 +474,8 @@ function fase5VerificarWorker(resultados, totalLineas) {
         }
     };
 }
+// Fin fase 5
+// Inicio fase 6: orquestación y arranque (casos de uso, conexión de eventos e inicio)
 self.onmessage = function(evento) {
     try {
         const entrada = fase1EntradaWorker(evento);
@@ -478,3 +491,4 @@ self.onmessage = function(evento) {
         });
     }
 };
+// Fin fase 6

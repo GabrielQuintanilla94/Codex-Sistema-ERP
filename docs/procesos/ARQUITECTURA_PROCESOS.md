@@ -1,6 +1,6 @@
 # Arquitectura de procesos desacoplados
 
-Patrón para separar cada proceso de negocio en módulos con una sola responsabilidad. **Aplicado a los cinco procesos: Libro Diario, Compras, Ventas, Depreciación e Inventario.**
+Patrón para separar cada proceso de negocio en módulos con una sola responsabilidad. **Aplicado a los cinco procesos: Libro Diario, Compras, Ventas, Depreciación e Inventario.** El pipeline de cada lógica de negocio y de cada archivo está en `BASE_TECNICA_Y_PIPELINES.md`.
 
 ## 1. Los cinco módulos de un proceso
 

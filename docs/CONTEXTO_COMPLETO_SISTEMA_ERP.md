@@ -369,6 +369,10 @@ Nuevos: `depreciacion_contrato.js`, `depreciacion_validador.js`, `depreciacion_c
 
 `reportes.html` y `js/reportes/reportes.js` se rediseñaron (pestañas, filtros, comparación, documento contable, CSV e impresión); nueva estructura pura en `js/reportes/reportes_estructura.js`. `componentes.css` pasa a `?v=4`. QA principal: **151 casos** (82 + 17 + 52).
 
+### Actualización (1 de diciembre de 2026): pipeline en cada archivo y base técnica
+
+Los 46 archivos `.js` declaran sus fases con `// Inicio fase N` / `// Fin fase N`; 22 se reorganizaron sin cambiar su contenido (verificado contra Git). Nueva prueba que exige fases balanceadas. Nuevo `docs/procesos/BASE_TECNICA_Y_PIPELINES.md`. El documento de base legal y normativa quedó fuera por decisión del usuario. QA principal: **152 casos** (83 + 17 + 52).
+
 ## 12. Problemas encontrados en Windows y correcciones
 
 ### Git local antes del QA

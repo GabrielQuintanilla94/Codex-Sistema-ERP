@@ -1,3 +1,4 @@
+// Inicio fase 0: referencias, constantes, estado y telemetría
 const formularioCuenta = document.getElementById("formulario-cuenta");
 const arbolCuentas = document.getElementById("arbol-cuentas");
 const cuentaPadre = document.getElementById("cuenta-padre");
@@ -6,18 +7,76 @@ const mensajeFormularioCuenta = document.getElementById("mensaje-formulario-cuen
 const dialogoCuenta = document.getElementById("dialogo-cuenta");
 const botonAbrirCuenta = document.getElementById("abrir-formulario-cuenta");
 const codigosCuentasIniciales = new Set();
+// Fin fase 0
+// Inicio fase 1: entrada (lectura y normalización Zero-Trust)
+/*
+FASE 1
+A. Objetivo: recibir la cuenta solicitada para eliminación.
+B. Entrada (Zero-Trust): código obtenido desde el botón de la interfaz.
+C. Validación: todavía no se autoriza la eliminación.
+D. Procesamiento: normalizar el código y localizar la cuenta.
+E. Decisión: enviar un objeto uniforme a la fase 2.
+F. Recuperación: usar una cuenta nula si el código no existe.
+G. Verificación: conservar código y cuenta en una sola estructura.
+H. Telemetría: registrar el inicio del microproceso.
+*/
+function fase1EntradaEliminacionCuenta(evento) {
+    const codigo = String(evento.currentTarget.dataset.codigo || "").trim();
+    actualizarTelemetria("1. Entrada Zero-Trust", "Solicitud de eliminación");
+    return { codigo: codigo, cuenta: buscarCuenta(codigo) };
+}
+async function cargarCuentasIniciales() {
+    const respuesta = await fetch("datos/catalogo_cuentas.json");
+    if (!respuesta.ok) throw new Error("No se pudo cargar el catálogo JSON.");
+    const cuentasIniciales = await respuesta.json();
+    const error = fase2ValidarGrafo(cuentasIniciales);
+    if (error) throw new Error(error);
+    cuentasIniciales.forEach(function(cuenta) {
+        codigosCuentasIniciales.add(cuenta.codigo);
+    });
+    return cuentasIniciales;
+}
+// Fin fase 1
+// Inicio fase 2: validación (reglas Fail-Fast)
+/*
+FASE 2
+A. Objetivo: impedir eliminaciones que rompan la integridad contable.
+B. Entrada (Zero-Trust): cuenta localizada, todavía no confiable.
+C. Validación: existencia, origen, hijos y uso en partidas.
+D. Procesamiento: consultar el DAG y los movimientos almacenados.
+E. Decisión: devolver una causa de rechazo o una cadena vacía.
+F. Recuperación: mantener intactos memoria e IndexedDB.
+G. Verificación: revisar todas las líneas de las partidas.
+H. Telemetría: registrar la causa del rechazo.
+*/
+async function fase2ValidarEliminacionCuenta(datos) {
+    let error = "";
+    if (!datos.cuenta) {
+        error = "La cuenta no existe.";
+    } else if (codigosCuentasIniciales.has(datos.codigo)) {
+        error = "Las cuentas iniciales no se pueden eliminar.";
+    } else if ((grafoCuentas[datos.codigo] || []).length > 0) {
+        error = "No se puede eliminar: la cuenta tiene cuentas hijas.";
+    } else {
+        const partidas = await obtenerMovimientosBD();
+        const estaUtilizada = partidas.some(function(partida) {
+            return (partida.partida || []).some(function(linea) {
+                return linea.codigo === datos.codigo;
+            });
+        });
+        if (estaUtilizada) {
+            error = "No se puede eliminar: la cuenta está utilizada en una partida.";
+        }
+    }
+    if (error) actualizarTelemetria("2. Validación", error, true);
+    return error;
+}
+// Fin fase 2
+// Inicio fase 3: procesamiento (cálculo y transformación)
 function escapar(texto) {
     const elemento = document.createElement("div");
     elemento.textContent = String(texto || "");
     return elemento.innerHTML;
-}
-function cargarSelectores() {
-    const seleccionPadre = cuentaPadre.value;
-    const opciones = catalogoCuentas.map(function(cuenta) {
-        return `<option value="${cuenta.codigo}">${cuenta.codigo} - ${escapar(cuenta.nombre)}</option>`;
-    }).join("");
-    cuentaPadre.innerHTML = '<option value="">Sin cuenta padre</option>' + opciones;
-    cuentaPadre.value = seleccionPadre;
 }
 function crearFilaCuenta(cuenta, nivel) {
     const puedeEliminar = !codigosCuentasIniciales.has(cuenta.codigo);
@@ -53,92 +112,6 @@ function crearFilasJerarquia(codigo, nivel) {
     }).join("");
     return filaActual + filasHijas;
 }
-function mostrarArbol() {
-    const raices = catalogoCuentas.filter(function(cuenta) {
-        return cuenta.padre === null;
-    });
-    arbolCuentas.innerHTML = raices.map(function(cuenta) {
-        return crearFilasJerarquia(cuenta.codigo, 0);
-    }).join("");
-    activarEliminacionCuentas();
-}function activarEliminacionCuentas() {
-    document.querySelectorAll(".eliminar-cuenta").forEach(function(boton) {
-        boton.addEventListener("click", eliminarCuentaCreada);
-    });
-}
-function actualizarInterfazCatalogo() {
-    cargarSelectores();
-    mostrarArbol();
-}function mostrarMensaje(texto, esError) {
-    const destino = dialogoCuenta.open
-        ? mensajeFormularioCuenta
-        : mensajeCatalogo;
-    destino.textContent = texto;
-    destino.className = esError
-        ? "mensaje-catalogo error"
-        : "mensaje-catalogo correcto";
-}
-function abrirFormularioCuenta() {
-    formularioCuenta.reset();
-    mensajeFormularioCuenta.textContent = "";
-    mensajeCatalogo.textContent = "";
-    cargarSelectores();
-    dialogoCuenta.showModal();
-    document.getElementById("codigo").focus();
-}
-function cerrarFormularioCuenta() {
-    if (dialogoCuenta.open) dialogoCuenta.close();
-    mensajeFormularioCuenta.textContent = "";
-}
-/*
-FASE 1
-A. Objetivo: recibir la cuenta solicitada para eliminación.
-B. Entrada (Zero-Trust): código obtenido desde el botón de la interfaz.
-C. Validación: todavía no se autoriza la eliminación.
-D. Procesamiento: normalizar el código y localizar la cuenta.
-E. Decisión: enviar un objeto uniforme a la fase 2.
-F. Recuperación: usar una cuenta nula si el código no existe.
-G. Verificación: conservar código y cuenta en una sola estructura.
-H. Telemetría: registrar el inicio del microproceso.
-*/
-function fase1EntradaEliminacionCuenta(evento) {
-    const codigo = String(evento.currentTarget.dataset.codigo || "").trim();
-    actualizarTelemetria("1. Entrada Zero-Trust", "Solicitud de eliminación");
-    return { codigo: codigo, cuenta: buscarCuenta(codigo) };
-}
-/*
-FASE 2
-A. Objetivo: impedir eliminaciones que rompan la integridad contable.
-B. Entrada (Zero-Trust): cuenta localizada, todavía no confiable.
-C. Validación: existencia, origen, hijos y uso en partidas.
-D. Procesamiento: consultar el DAG y los movimientos almacenados.
-E. Decisión: devolver una causa de rechazo o una cadena vacía.
-F. Recuperación: mantener intactos memoria e IndexedDB.
-G. Verificación: revisar todas las líneas de las partidas.
-H. Telemetría: registrar la causa del rechazo.
-*/
-async function fase2ValidarEliminacionCuenta(datos) {
-    let error = "";
-    if (!datos.cuenta) {
-        error = "La cuenta no existe.";
-    } else if (codigosCuentasIniciales.has(datos.codigo)) {
-        error = "Las cuentas iniciales no se pueden eliminar.";
-    } else if ((grafoCuentas[datos.codigo] || []).length > 0) {
-        error = "No se puede eliminar: la cuenta tiene cuentas hijas.";
-    } else {
-        const partidas = await obtenerMovimientosBD();
-        const estaUtilizada = partidas.some(function(partida) {
-            return (partida.partida || []).some(function(linea) {
-                return linea.codigo === datos.codigo;
-            });
-        });
-        if (estaUtilizada) {
-            error = "No se puede eliminar: la cuenta está utilizada en una partida.";
-        }
-    }
-    if (error) actualizarTelemetria("2. Validación", error, true);
-    return error;
-}
 /*
 FASE 3
 A. Objetivo: procesar una eliminación aprobada.
@@ -162,6 +135,50 @@ async function fase3ProcesarEliminacionCuenta(datos) {
     actualizarTelemetria("3. Procesamiento", "Eliminación procesada");
     return { cancelada: false };
 }
+// Fin fase 3
+// Inicio fase 4: escritura y salida (persistencia, interfaz y eventos)
+function cargarSelectores() {
+    const seleccionPadre = cuentaPadre.value;
+    const opciones = catalogoCuentas.map(function(cuenta) {
+        return `<option value="${cuenta.codigo}">${cuenta.codigo} - ${escapar(cuenta.nombre)}</option>`;
+    }).join("");
+    cuentaPadre.innerHTML = '<option value="">Sin cuenta padre</option>' + opciones;
+    cuentaPadre.value = seleccionPadre;
+}
+function mostrarArbol() {
+    const raices = catalogoCuentas.filter(function(cuenta) {
+        return cuenta.padre === null;
+    });
+    arbolCuentas.innerHTML = raices.map(function(cuenta) {
+        return crearFilasJerarquia(cuenta.codigo, 0);
+    }).join("");
+    activarEliminacionCuentas();
+}
+function actualizarInterfazCatalogo() {
+    cargarSelectores();
+    mostrarArbol();
+}
+function mostrarMensaje(texto, esError) {
+    const destino = dialogoCuenta.open
+        ? mensajeFormularioCuenta
+        : mensajeCatalogo;
+    destino.textContent = texto;
+    destino.className = esError
+        ? "mensaje-catalogo error"
+        : "mensaje-catalogo correcto";
+}
+function abrirFormularioCuenta() {
+    formularioCuenta.reset();
+    mensajeFormularioCuenta.textContent = "";
+    mensajeCatalogo.textContent = "";
+    cargarSelectores();
+    dialogoCuenta.showModal();
+    document.getElementById("codigo").focus();
+}
+function cerrarFormularioCuenta() {
+    if (dialogoCuenta.open) dialogoCuenta.close();
+    mensajeFormularioCuenta.textContent = "";
+}
 /*
 FASE 4
 A. Objetivo: decidir si corresponde actualizar la memoria.
@@ -181,6 +198,8 @@ function fase4DecidirEliminacionCuenta(resultado) {
     );
     return continuar;
 }
+// Fin fase 4
+// Inicio fase 5: verificación y recuperación (relectura, controles y reversión)
 /*
 FASE 5
 A. Objetivo: verificar la eliminación y sincronizar el DAG.
@@ -205,6 +224,13 @@ async function fase5VerificarEliminacionCuenta(datos) {
     }
     actualizarTelemetria("5. Verificación", "Cuenta eliminada", false);
     return true;
+}
+// Fin fase 5
+// Inicio fase 6: orquestación y arranque (casos de uso, conexión de eventos e inicio)
+function activarEliminacionCuentas() {
+    document.querySelectorAll(".eliminar-cuenta").forEach(function(boton) {
+        boton.addEventListener("click", eliminarCuentaCreada);
+    });
 }
 async function eliminarCuentaCreada(evento) {
     const datos = fase1EntradaEliminacionCuenta(evento);
@@ -267,17 +293,6 @@ async function registrarCuenta(evento) {
         mostrarMensaje("Ocurrió un error inesperado durante el registro.", true);
     }
 }
-async function cargarCuentasIniciales() {
-    const respuesta = await fetch("datos/catalogo_cuentas.json");
-    if (!respuesta.ok) throw new Error("No se pudo cargar el catálogo JSON.");
-    const cuentasIniciales = await respuesta.json();
-    const error = fase2ValidarGrafo(cuentasIniciales);
-    if (error) throw new Error(error);
-    cuentasIniciales.forEach(function(cuenta) {
-        codigosCuentasIniciales.add(cuenta.codigo);
-    });
-    return cuentasIniciales;
-}
 async function iniciarAplicacionCatalogo() {
     try {
         await abrirBaseDatos();
@@ -314,5 +329,4 @@ document.getElementById("cerrar-dialogo-cuenta").addEventListener("click", cerra
 document.getElementById("cancelar-dialogo-cuenta").addEventListener("click", cerrarFormularioCuenta);
 formularioCuenta.addEventListener("submit", registrarCuenta);
 iniciarAplicacionCatalogo();
-
-
+// Fin fase 6

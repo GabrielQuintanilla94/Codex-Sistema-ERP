@@ -1,3 +1,34 @@
+// Inicio fase 2: validación (reglas Fail-Fast)
+function validarPartidaDoble(movimiento, cuentasPorCodigo) {
+    if (!movimiento || !Array.isArray(movimiento.partida) || movimiento.partida.length < 2) {
+        throw new Error("La partida " + String(movimiento && movimiento.numero || "sin número") + " no tiene suficientes líneas.");
+    }
+    let debeCentavos = 0;
+    let haberCentavos = 0;
+    movimiento.partida.forEach(function(linea) {
+        const codigo = String(linea.codigo || "");
+        const cuenta = cuentasPorCodigo.get(codigo);
+        if (!cuenta) {
+            throw new Error("La cuenta " + codigo + " no existe en el catálogo.");
+        }
+        if (!cuenta.permiteMovimientos) {
+            throw new Error("La cuenta " + codigo + " no permite movimientos directos.");
+        }
+        const debe = convertirACentavos(linea.debe || 0);
+        const haber = convertirACentavos(linea.haber || 0);
+        if (debe < 0 || haber < 0 || (debe > 0 && haber > 0) || (debe === 0 && haber === 0)) {
+            throw new Error("La partida " + movimiento.numero + " contiene una línea inválida.");
+        }
+        debeCentavos += debe;
+        haberCentavos += haber;
+    });
+    if (debeCentavos !== haberCentavos) {
+        throw new Error("La partida " + movimiento.numero + " está descuadrada.");
+    }
+    return { debeCentavos: debeCentavos, haberCentavos: haberCentavos };
+}
+// Fin fase 2
+// Inicio fase 3: procesamiento (cálculo y transformación)
 function convertirACentavos(valor) {
     const numero = Number(valor);
     if (!Number.isFinite(numero)) {
@@ -32,34 +63,6 @@ function estaDentroDelPeriodo(fecha, fechaDesde, fechaHasta) {
     if (fechaDesde && fecha < fechaDesde) return false;
     if (fechaHasta && fecha > fechaHasta) return false;
     return true;
-}
-function validarPartidaDoble(movimiento, cuentasPorCodigo) {
-    if (!movimiento || !Array.isArray(movimiento.partida) || movimiento.partida.length < 2) {
-        throw new Error("La partida " + String(movimiento && movimiento.numero || "sin número") + " no tiene suficientes líneas.");
-    }
-    let debeCentavos = 0;
-    let haberCentavos = 0;
-    movimiento.partida.forEach(function(linea) {
-        const codigo = String(linea.codigo || "");
-        const cuenta = cuentasPorCodigo.get(codigo);
-        if (!cuenta) {
-            throw new Error("La cuenta " + codigo + " no existe en el catálogo.");
-        }
-        if (!cuenta.permiteMovimientos) {
-            throw new Error("La cuenta " + codigo + " no permite movimientos directos.");
-        }
-        const debe = convertirACentavos(linea.debe || 0);
-        const haber = convertirACentavos(linea.haber || 0);
-        if (debe < 0 || haber < 0 || (debe > 0 && haber > 0) || (debe === 0 && haber === 0)) {
-            throw new Error("La partida " + movimiento.numero + " contiene una línea inválida.");
-        }
-        debeCentavos += debe;
-        haberCentavos += haber;
-    });
-    if (debeCentavos !== haberCentavos) {
-        throw new Error("La partida " + movimiento.numero + " está descuadrada.");
-    }
-    return { debeCentavos: debeCentavos, haberCentavos: haberCentavos };
 }
 function generarSaldos(cuentas, movimientos, fechaDesde, fechaHasta) {
     if (!Array.isArray(cuentas) || !Array.isArray(movimientos)) {
@@ -111,57 +114,6 @@ function generarSaldos(cuentas, movimientos, fechaDesde, fechaHasta) {
     }).sort(function(a, b) {
         return a.codigo.localeCompare(b.codigo, "es", { numeric: true });
     });
-}
-function verificarBalanzaTresNiveles(resultado) {
-    const debe = convertirACentavos(resultado.totalDebe);
-    const haber = convertirACentavos(resultado.totalHaber);
-    const saldoDeudor = convertirACentavos(resultado.totalSaldoDeudor);
-    const saldoAcreedor = convertirACentavos(resultado.totalSaldoAcreedor);
-    const nivel1 = debe === haber;
-    const nivel2 = saldoDeudor === saldoAcreedor;
-    const nivel3 = resultado.cuentas.every(function(cuenta) {
-        return convertirACentavos(cuenta.debe) - convertirACentavos(cuenta.haber) === convertirACentavos(cuenta.saldoDeudor) - convertirACentavos(cuenta.saldoAcreedor);
-    });
-    const verificacion = { valido: nivel1 && nivel2 && nivel3, niveles: [
-        { nivel: 1, nombre: "Debe = Haber", valido: nivel1 },
-        { nivel: 2, nombre: "Saldo deudor = saldo acreedor", valido: nivel2 },
-        { nivel: 3, nombre: "Saldo por cuenta consistente", valido: nivel3 }
-    ]};
-    if (!verificacion.valido) throw new Error("La balanza no superó la triple verificación matemática.");
-    return verificacion;
-}
-function verificarEstadoResultadosTresNiveles(resultado) {
-    const ingresos = sumarSaldoNaturalCentavos(resultado.ingresos);
-    const gastos = sumarSaldoNaturalCentavos(resultado.gastos);
-    const neto = convertirACentavos(resultado.resultadoNeto);
-    const nivel1 = ingresos === convertirACentavos(resultado.totalIngresos);
-    const nivel2 = gastos === convertirACentavos(resultado.totalGastos);
-    const nivel3 = neto === ingresos - gastos;
-    const verificacion = { valido: nivel1 && nivel2 && nivel3, niveles: [
-        { nivel: 1, nombre: "Suma ingresos", valido: nivel1 },
-        { nivel: 2, nombre: "Suma gastos", valido: nivel2 },
-        { nivel: 3, nombre: "Resultado = ingresos - gastos", valido: nivel3 }
-    ]};
-    if (!verificacion.valido) throw new Error("El estado de resultados no superó la triple verificación matemática.");
-    return verificacion;
-}
-function verificarBalanceGeneralTresNiveles(resultado) {
-    const activos = convertirACentavos(resultado.totalActivos);
-    const pasivos = convertirACentavos(resultado.totalPasivos);
-    const patrimonio = convertirACentavos(resultado.totalPatrimonio);
-    const resultadoPeriodo = convertirACentavos(resultado.resultadoPeriodo);
-    const patrimonioResultado = convertirACentavos(resultado.totalPatrimonioResultado);
-    const pasivoPatrimonio = convertirACentavos(resultado.totalPasivoPatrimonio);
-    const nivel1 = patrimonioResultado === patrimonio + resultadoPeriodo;
-    const nivel2 = pasivoPatrimonio === pasivos + patrimonioResultado;
-    const nivel3 = activos === pasivoPatrimonio;
-    const verificacion = { valido: nivel1 && nivel2 && nivel3, niveles: [
-        { nivel: 1, nombre: "Patrimonio + resultado", valido: nivel1 },
-        { nivel: 2, nombre: "Pasivo + patrimonio", valido: nivel2 },
-        { nivel: 3, nombre: "Activo = pasivo + patrimonio", valido: nivel3 }
-    ]};
-    if (!verificacion.valido) throw new Error("El balance general no superó la triple verificación matemática.");
-    return verificacion;
 }
 function generarBalanzaComprobacion(cuentas, movimientos, fechaDesde, fechaHasta) {
     const saldos = generarSaldos(cuentas, movimientos, fechaDesde || "", fechaHasta || "");
@@ -254,3 +206,57 @@ function generarBalanceGeneral(cuentas, movimientos, fechaHasta) {
     resultado.verificacion = verificarBalanceGeneralTresNiveles(resultado);
     return resultado;
 }
+// Fin fase 3
+// Inicio fase 5: verificación y recuperación (relectura, controles y reversión)
+function verificarBalanzaTresNiveles(resultado) {
+    const debe = convertirACentavos(resultado.totalDebe);
+    const haber = convertirACentavos(resultado.totalHaber);
+    const saldoDeudor = convertirACentavos(resultado.totalSaldoDeudor);
+    const saldoAcreedor = convertirACentavos(resultado.totalSaldoAcreedor);
+    const nivel1 = debe === haber;
+    const nivel2 = saldoDeudor === saldoAcreedor;
+    const nivel3 = resultado.cuentas.every(function(cuenta) {
+        return convertirACentavos(cuenta.debe) - convertirACentavos(cuenta.haber) === convertirACentavos(cuenta.saldoDeudor) - convertirACentavos(cuenta.saldoAcreedor);
+    });
+    const verificacion = { valido: nivel1 && nivel2 && nivel3, niveles: [
+        { nivel: 1, nombre: "Debe = Haber", valido: nivel1 },
+        { nivel: 2, nombre: "Saldo deudor = saldo acreedor", valido: nivel2 },
+        { nivel: 3, nombre: "Saldo por cuenta consistente", valido: nivel3 }
+    ]};
+    if (!verificacion.valido) throw new Error("La balanza no superó la triple verificación matemática.");
+    return verificacion;
+}
+function verificarEstadoResultadosTresNiveles(resultado) {
+    const ingresos = sumarSaldoNaturalCentavos(resultado.ingresos);
+    const gastos = sumarSaldoNaturalCentavos(resultado.gastos);
+    const neto = convertirACentavos(resultado.resultadoNeto);
+    const nivel1 = ingresos === convertirACentavos(resultado.totalIngresos);
+    const nivel2 = gastos === convertirACentavos(resultado.totalGastos);
+    const nivel3 = neto === ingresos - gastos;
+    const verificacion = { valido: nivel1 && nivel2 && nivel3, niveles: [
+        { nivel: 1, nombre: "Suma ingresos", valido: nivel1 },
+        { nivel: 2, nombre: "Suma gastos", valido: nivel2 },
+        { nivel: 3, nombre: "Resultado = ingresos - gastos", valido: nivel3 }
+    ]};
+    if (!verificacion.valido) throw new Error("El estado de resultados no superó la triple verificación matemática.");
+    return verificacion;
+}
+function verificarBalanceGeneralTresNiveles(resultado) {
+    const activos = convertirACentavos(resultado.totalActivos);
+    const pasivos = convertirACentavos(resultado.totalPasivos);
+    const patrimonio = convertirACentavos(resultado.totalPatrimonio);
+    const resultadoPeriodo = convertirACentavos(resultado.resultadoPeriodo);
+    const patrimonioResultado = convertirACentavos(resultado.totalPatrimonioResultado);
+    const pasivoPatrimonio = convertirACentavos(resultado.totalPasivoPatrimonio);
+    const nivel1 = patrimonioResultado === patrimonio + resultadoPeriodo;
+    const nivel2 = pasivoPatrimonio === pasivos + patrimonioResultado;
+    const nivel3 = activos === pasivoPatrimonio;
+    const verificacion = { valido: nivel1 && nivel2 && nivel3, niveles: [
+        { nivel: 1, nombre: "Patrimonio + resultado", valido: nivel1 },
+        { nivel: 2, nombre: "Pasivo + patrimonio", valido: nivel2 },
+        { nivel: 3, nombre: "Activo = pasivo + patrimonio", valido: nivel3 }
+    ]};
+    if (!verificacion.valido) throw new Error("El balance general no superó la triple verificación matemática.");
+    return verificacion;
+}
+// Fin fase 5

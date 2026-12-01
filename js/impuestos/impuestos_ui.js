@@ -1,6 +1,14 @@
+// Inicio fase 0: referencias, constantes, estado y telemetría
 let comprasImpuestos = [];
 let ventasImpuestos = [];
-
+// Fin fase 0
+// Inicio fase 1: entrada (lectura y normalización Zero-Trust)
+async function recargarDatosImpuestos() {
+    [comprasImpuestos, ventasImpuestos] = await Promise.all([obtenerComprasBD(), obtenerVentasBD()]);
+    refrescarImpuestos();
+}
+// Fin fase 1
+// Inicio fase 3: procesamiento (cálculo y transformación)
 function dineroImpuesto(valor) {
     return new Intl.NumberFormat("es-SV", { style: "currency", currency: "USD" }).format(Number(valor || 0));
 }
@@ -13,6 +21,8 @@ function periodoActual() {
     const fecha = new Date();
     return fecha.getFullYear() + "-" + String(fecha.getMonth() + 1).padStart(2, "0");
 }
+// Fin fase 3
+// Inicio fase 4: escritura y salida (persistencia, interfaz y eventos)
 function bloquearBotonImpuesto(boton, bloqueado) {
     if (!boton) return;
     boton.disabled = Boolean(bloqueado);
@@ -48,6 +58,8 @@ function refrescarImpuestos() {
     document.querySelectorAll(".eliminar-f07-venta").forEach(function(b) { b.addEventListener("click", eliminarVentaDesdeImpuestos); });
     window.dispatchEvent(new Event("erp:data-updated"));
 }
+// Fin fase 4
+// Inicio fase 6: orquestación y arranque (casos de uso, conexión de eventos e inicio)
 async function exportar(tipo) {
 try {
 await recargarDatosImpuestos();
@@ -69,10 +81,6 @@ await recargarDatosImpuestos();
 } catch (error) {
 document.getElementById("mensaje-impuestos").textContent = "No se generó el archivo: " + error.message;
 }
-}
-async function recargarDatosImpuestos() {
-    [comprasImpuestos, ventasImpuestos] = await Promise.all([obtenerComprasBD(), obtenerVentasBD()]);
-    refrescarImpuestos();
 }
 function activarPestanaOperacion(nombre) {
     const boton = document.querySelector('.module-tab[data-tab="' + nombre + '"]');
@@ -147,3 +155,4 @@ document.addEventListener("DOMContentLoaded", function() {
         document.getElementById("mensaje-impuestos").textContent = "No fue posible iniciar Impuestos/F07: " + error.message;
     });
 });
+// Fin fase 6
