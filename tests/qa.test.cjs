@@ -19,7 +19,7 @@ const vacio=path.join(dir,'vacio.cjs');await fs.writeFile(vacio,'');const r=awai
 });
 test('QA rechaza cobertura ausente o insuficiente',()=>{
 assert.equal(evaluarCobertura(null).errores.length,2);
-const files=['js/impuestos/iva.js','js/motor_contable.js'].map(f=>({path:path.resolve(__dirname,'..',f),coveredLinePercent:100,coveredBranchPercent:89,coveredFunctionPercent:100,lines:[]}));
+const files=['js/impuestos/iva.js','js/contabilidad/motor_contable.js'].map(f=>({path:path.resolve(__dirname,'..',f),coveredLinePercent:100,coveredBranchPercent:89,coveredFunctionPercent:100,lines:[]}));
 assert.equal(evaluarCobertura({files}).errores.length,2);
 });
 test('Reporte escapa contenido y elimina el formulario manual',()=>{
@@ -42,4 +42,10 @@ assert.ok(html.includes('lo esperado es que el sistema lo rechace'));
 assert.ok(html.includes('1/1 pasaron'));assert.ok(html.includes('96.55%'));
 assert.ok(html.includes('ejecucion/resultado.json'));assert.ok(html.includes('ejecucion/etapa-1.log'));
 assert.ok(html.includes('No revisan las operaciones que cargaste'));
+});
+test('Historial del QA conserva solo las últimas ejecuciones y no toca otros archivos',async()=>{
+const {limpiarHistorialQA}=require('../scripts/qa-motor.cjs');const dir=await fs.mkdtemp(path.join(os.tmpdir(),'erp-historial-'));
+try{const nombres=['2026-11-01T10-00-00-000Z-a','2026-11-02T10-00-00-000Z-b','2026-11-03T10-00-00-000Z-c','2026-11-04T10-00-00-000Z-d'];for(const n of nombres)await fs.mkdir(path.join(dir,n));await fs.writeFile(path.join(dir,'index.html'),'x');await fs.mkdir(path.join(dir,'otra-carpeta'));
+const eliminadas=await limpiarHistorialQA(dir,2);assert.deepEqual(eliminadas,nombres.slice(0,2));assert.deepEqual((await fs.readdir(dir)).sort(),[nombres[2],nombres[3],'index.html','otra-carpeta'].sort());assert.deepEqual(await limpiarHistorialQA(dir,5),[]);
+}finally{await fs.rm(dir,{recursive:true,force:true});}
 });

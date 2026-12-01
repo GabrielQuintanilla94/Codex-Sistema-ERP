@@ -1,4 +1,4 @@
-// Inicio fase 0: orquestador del proceso Depreciación (docs/procesos/ARQUITECTURA_PROCESOS.md)
+// Inicio fase 0: orquestador del proceso Depreciación (docs/arquitectura/ARQUITECTURA_PROCESOS.md)
 // Coordina contrato → validador → cálculo → persistencia → verificación → evento EDA. Interfaz: depreciacion_ui.js.
 const telemetriaDepreciacion = obtenerRegistroTelemetria("depreciacion");
 function registrarTelemetriaDepreciacion(operacion, error, correlacion) {

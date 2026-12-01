@@ -1,38 +1,34 @@
-# Documentación
+# Documentación del sistema contable
 
-## Archivos generales
+La documentación está ordenada por propósito. Si es la primera vez que entrás, empezá por **Arquitectura**.
 
-- `INVARIANTE_GLOBAL.md`: reglas que ningún proceso puede romper.
-- `ESTANDARES.md`: código, criptografía, QA y automatización.
-- `EDA.md`: eventos, productores, consumidores y recuperación.
-- `PRUEBAS_MANUALES.md`: pasos para probar la aplicación completa.
+| Carpeta | Para qué sirve | Empezar por |
+|---|---|---|
+| [`arquitectura/`](arquitectura/) | Cómo está construido el sistema: capas, procesos, eventos y reglas permanentes | [Base técnica y pipelines](arquitectura/BASE_TECNICA_Y_PIPELINES.md) |
+| [`calidad/`](calidad/) | Cómo se prueba: QA automático, prueba estática del HTML5 y pruebas manuales | [QA práctico](calidad/QA_PRACTICO.md) |
+| [`diseno/`](diseno/) | Interfaz: estilos compartidos, visualización BI y reportes financieros | [Visualización BI](diseno/VISUALIZACION_BI.md) |
+| [`archivos-js/`](archivos-js/) | Un documento por cada archivo `.js`: instrucciones A–H, documentación técnica y contratos | [Índice por archivo](archivos-js/README.md) |
+| [`referencias/`](referencias/) | Fuentes externas aportadas (manual del F07) | [F07 — manual aportado](referencias/F07_MANUAL_APORTADO.md) |
+| [`historial/`](historial/) | Contexto de continuidad, revisiones y verificaciones de cada etapa | [Contexto completo](historial/CONTEXTO_COMPLETO_SISTEMA_ERP.md) |
 
-## Contratos por proceso
+## Arquitectura
+- [Base técnica y pipelines](arquitectura/BASE_TECNICA_Y_PIPELINES.md): tecnología, capas, base de datos, eventos, telemetría, el pipeline de cada lógica de negocio y el de cada archivo.
+- [Arquitectura de procesos](arquitectura/ARQUITECTURA_PROCESOS.md): orquestador, contrato, validador e interfaz por proceso; qué va con EDA y principios aplicados.
+- [EDA](arquitectura/EDA.md): router de eventos, perfiles por página, resiliencia y conciliación.
+- [Algoritmia de 5 fases](arquitectura/ALGORITMIA_5_FASES.md): contrato global de las operaciones que modifican el estado contable.
+- [Invariante global](arquitectura/INVARIANTE_GLOBAL.md): reglas que ningún proceso puede romper.
+- [Estándares](arquitectura/ESTANDARES.md): convenciones de código y QA.
 
-La carpeta `procesos` repite la estructura de `js`. Cada JavaScript tiene un Markdown con sus cinco fases y los literales A-H.
+## Calidad
+- [QA práctico](calidad/QA_PRACTICO.md): comandos, criterios de aprobación y qué mostrar.
+- [QA estático HTML5](calidad/QA_ESTATICO_HTML5.md): prompt, reglas, métricas ISTQB, diagnósticos y fuentes.
+- [Prueba unitaria JS](calidad/PRUEBA_UNITARIA_JS_10_DE_10.md): guía de evaluación de pruebas unitarias.
+- [Pruebas manuales](calidad/PRUEBAS_MANUALES.md) y [afinación completa](calidad/PRUEBAS_AFINACION_COMPLETA.md).
 
-Ejemplo:
+## Diseño
+- [Estilos compartidos](diseno/ESTILOS_COMPARTIDOS.md): reglas visuales comunes a las ocho vistas.
+- [Visualización BI](diseno/VISUALIZACION_BI.md): Inicio, gráficos y el visor de reportes financieros (§9).
 
-```text
-js/catalogo/grafo_cuentas.js
-docs/procesos/catalogo/grafo_cuentas.md
-
-js/inventario/inventario_costos.js
-docs/procesos/inventario/inventario_costos.md
-```
-
-Los `.md` no ejecutan la aplicación. Sirven para explicar las reglas que el código debe cumplir y para revisar cambios futuros.
-
-## Interfaz de inventario
-
-`inventario.html` utiliza `js/inventario/inventario_ui.js` para registrar compras y ventas, actualizar el promedio ponderado y crear automáticamente las partidas contables correspondientes. Su proceso técnico está documentado en `docs/procesos/inventario/inventario_ui.md`.
-
-
-## Inventario
-Las unidades se registran dentro de las partidas del Libro Diario o del importador CSV. `inventario.html` es únicamente un reporte derivado; no registra operaciones.
-
-## Módulo de depreciación
-- `depreciacion.html`: matriz anual de activos fijos.
-- `js/depreciacion/depreciacion.js`: línea recta, primer mes prorrateado, acumulada y valor en libros.
-- `js/depreciacion/depreciacion_ui.js`: reporte derivado del Libro Diario.
-- Cuentas PPE: `1201` Edificios, `1202` Maquinaria, `1203` Automóviles, `1204` Otros bienes muebles.
+## Historial
+- [Contexto completo](historial/CONTEXTO_COMPLETO_SISTEMA_ERP.md): documento de continuidad para retomar el proyecto.
+- [`revisiones/`](historial/revisiones/) y [`verificaciones/`](historial/verificaciones/): registros por etapa. Sus conteos de pruebas pueden corresponder a versiones anteriores.

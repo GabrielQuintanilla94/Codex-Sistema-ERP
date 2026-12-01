@@ -1,4 +1,4 @@
-// Inicio fase 0: orquestador del proceso Ventas (docs/procesos/ARQUITECTURA_PROCESOS.md)
+// Inicio fase 0: orquestador del proceso Ventas (docs/arquitectura/ARQUITECTURA_PROCESOS.md)
 // Coordina contrato → validador → persistencia → verificación → evento EDA. Interfaz: ventas_ui.js.
 // Fin fase 0
 // Inicio fase 1: las 5 fases del proceso

@@ -1,4 +1,4 @@
-// Inicio fase 0: telemetría, observabilidad y trazabilidad compartidas por los procesos (docs/procesos/ARQUITECTURA_PROCESOS.md)
+// Inicio fase 0: telemetría, observabilidad y trazabilidad compartidas por los procesos (docs/arquitectura/ARQUITECTURA_PROCESOS.md)
 const TELEMETRIA_MAX_HISTORIAL = 50;
 const telemetriaProcesos = new Map();
 // Fin fase 0

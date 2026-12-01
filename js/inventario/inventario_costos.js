@@ -1,4 +1,4 @@
-// Inicio fase 0: motor de costeo y orquestador de la proyección de inventario (docs/procesos/ARQUITECTURA_PROCESOS.md)
+// Inicio fase 0: motor de costeo y orquestador de la proyección de inventario (docs/arquitectura/ARQUITECTURA_PROCESOS.md)
 // El inventario no publica eventos: se recalcula desde el Libro Diario. Depende de inventario_contrato.js, inventario_validador.js,
 // base_datos.js y telemetria.js (solo en las funciones que leen o escriben IndexedDB).
 // Fin fase 0

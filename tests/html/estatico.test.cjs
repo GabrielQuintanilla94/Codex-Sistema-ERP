@@ -1,5 +1,5 @@
 'use strict';
-// Prueba unitaria estática HTML5: unidad = un documento HTML. Criterios en docs/QA_ESTATICO_HTML5.md
+// Prueba unitaria estática HTML5: unidad = un documento HTML. Criterios en docs/calidad/QA_ESTATICO_HTML5.md
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const {analizarTexto,analizarProyecto,NOTA_MINIMA}=require('../../scripts/qa-html.cjs');

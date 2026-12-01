@@ -1,5 +1,5 @@
 'use strict';
-// Inicio fase 0: referencias del análisis estático HTML5 (ver docs/QA_ESTATICO_HTML5.md)
+// Inicio fase 0: referencias del análisis estático HTML5 (ver docs/calidad/QA_ESTATICO_HTML5.md)
 const fs=require('node:fs');
 const path=require('node:path');
 const {HtmlValidate}=require('html-validate');

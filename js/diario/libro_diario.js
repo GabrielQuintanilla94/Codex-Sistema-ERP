@@ -1,4 +1,4 @@
-// Inicio fase 0: orquestador del proceso Libro Diario (docs/procesos/ARQUITECTURA_PROCESOS.md)
+// Inicio fase 0: orquestador del proceso Libro Diario (docs/arquitectura/ARQUITECTURA_PROCESOS.md)
 // Coordina contrato → validador → construcción → persistencia → verificación → evento EDA.
 // Depende de: libro_diario_contrato.js, libro_diario_validador.js, libro_diario_ui.js, movimientos.js, telemetria.js,
 // base_datos.js, motor_contable.js, inventario_costos.js, depreciacion.js y bus/routing de eventos.

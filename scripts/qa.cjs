@@ -3,7 +3,7 @@ const fs=require('node:fs/promises');
 const path=require('node:path');
 const {execFileSync}=require('node:child_process');
 const {randomUUID}=require('node:crypto');
-const {raiz,ejecutarArchivo,comprobarSintaxis,evaluarEtapa,evaluarCobertura}=require('./qa-motor.cjs');
+const {raiz,ejecutarArchivo,comprobarSintaxis,evaluarEtapa,evaluarCobertura,limpiarHistorialQA}=require('./qa-motor.cjs');
 const {informe}=require('./qa-informe.cjs');
 const {abrirReporte}=require('./qa-abrir.cjs');
 async function main(){
@@ -26,7 +26,7 @@ const integracion=await ejecutarArchivo('tests/integracion.cjs','Integración y 
 r.estado=r.errores.length?'fallida':'aprobada';
 }catch(error){r.errores.push(error.message);r.estado='bloqueada';}
 for(let i=0;i<r.etapas.length;i++){await fs.writeFile(path.join(historial,`etapa-${i+1}.log`),r.etapas[i].salida);delete r.etapas[i].salida;}
-await guardar();console.log(`${r.estado.toUpperCase()}: ${r.etapas.flatMap(t=>t.casos).filter(c=>c.estado==='aprobada').length} pruebas aprobadas.\nReporte: ${path.join(directorio,'index.html')}`);
+await guardar();await limpiarHistorialQA(directorio,5);console.log(`${r.estado.toUpperCase()}: ${r.etapas.flatMap(t=>t.casos).filter(c=>c.estado==='aprobada').length} pruebas aprobadas.\nReporte: ${path.join(directorio,'index.html')}`);
 if(r.errores.length)console.error(r.errores.join('\n'));
 if(!process.argv.includes('--no-open'))abrirReporte(path.join(directorio,'index.html'));
 process.exitCode=r.estado==='aprobada'?0:1;

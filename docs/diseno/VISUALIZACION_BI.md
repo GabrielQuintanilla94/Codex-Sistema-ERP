@@ -57,12 +57,12 @@ Validación sobre fondo blanco: banda de luminosidad, croma, contraste ≥ 3:1 y
 - **Renderizado atómico:** `graficoRender` guarda la firma de los datos y el ancho de cada contenedor. Si un evento EDA no cambia los datos de un bloque, ese bloque no se redibuja (`graficoColumnas` devuelve `false`). `ResizeObserver` redibuja solo cuando cambia el ancho.
 - **Seguridad:** los nombres de cuentas y productos se insertan con `textContent`, nunca como HTML.
 - **EDA sin cambios:** Inicio sigue siendo el consumidor `dashboard` del router. El módulo de gráficos no publica ni consume eventos, porque no los necesita.
-- `js/dashboard.js` separa:
+- `js/inicio/dashboard.js` separa:
   - el cálculo puro (`dashboardSerieMensual`, `dashboardComposicionResultado`);
   - el renderizado por bloque (`dashboardRenderKPI`, `dashboardRenderResultado`, `dashboardRenderIVA`, etc.).
 
   Se eliminó `dashboardBloquesPeriodo`: la tendencia de 6 meses la reemplaza.
-- `js/nav.js` usa íconos SVG de línea con nombre visible y `aria-current="page"`.
+- `js/interfaz/nav.js` usa íconos SVG de línea con nombre visible y `aria-current="page"`.
 
 ## 5. Cambios por vista
 
