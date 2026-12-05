@@ -1,6 +1,6 @@
 # Manual DTE — versión resumida
 
-Resumen del *Manual básico de DTE* (borrador técnico-académico), ampliado con NIIF para las PYMES y legislación tributaria de El Salvador. Es material de estudio: antes de aplicarlo a un caso real, contrastalo con los textos oficiales vigentes y con los esquemas JSON de la DGII.
+Resumen del *Manual básico de DTE* (borrador técnico-académico), ampliado con NIIF para las PYMES y legislación tributaria de El Salvador. Versión completa: [MANUAL_DTE_COMPLETO.md](MANUAL_DTE_COMPLETO.md). Es material de estudio: antes de aplicarlo a un caso real, contrastalo con los textos oficiales vigentes y con los esquemas JSON de la DGII.
 
 ## 1. Qué es un DTE
 

@@ -8,7 +8,7 @@ La documentación está ordenada por propósito. Si es la primera vez que entrá
 | [`calidad/`](calidad/) | Cómo se prueba: QA automático, prueba estática del HTML5 y pruebas manuales | [QA práctico](calidad/QA_PRACTICO.md) |
 | [`diseno/`](diseno/) | Interfaz: estilos compartidos, visualización BI y reportes financieros | [Visualización BI](diseno/VISUALIZACION_BI.md) |
 | [`archivos-js/`](archivos-js/) | Un documento por cada archivo `.js`: instrucciones A–H, documentación técnica y contratos | [Índice por archivo](archivos-js/README.md) |
-| [`referencias/`](referencias/) | Fuentes externas aportadas: manual del F07 y manual DTE resumido (NIIF y normativa tributaria) | [Manual DTE resumido](referencias/MANUAL_DTE_RESUMEN.md) · [F07 — manual aportado](referencias/F07_MANUAL_APORTADO.md) |
+| [`referencias/`](referencias/) | Fuentes externas aportadas: manual del F07 y manual DTE de normativas, completo y resumido (NIIF y normativa tributaria) | [Manual DTE completo](referencias/MANUAL_DTE_COMPLETO.md) · [resumido](referencias/MANUAL_DTE_RESUMEN.md) · [F07 — manual aportado](referencias/F07_MANUAL_APORTADO.md) |
 | [`historial/`](historial/) | Contexto de continuidad, revisiones y verificaciones de cada etapa | [Contexto completo](historial/CONTEXTO_COMPLETO_SISTEMA_ERP.md) |
 
 ## Arquitectura
