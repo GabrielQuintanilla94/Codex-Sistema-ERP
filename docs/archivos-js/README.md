@@ -10,7 +10,7 @@ Cada archivo de `js/` puede tener hasta tres documentos:
 
 Las rutas reflejan la carpeta del archivo en `js/`. El pipeline real de cada archivo, leído desde sus marcadores `// Inicio fase N`, está en [Base técnica y pipelines](../arquitectura/BASE_TECNICA_Y_PIPELINES.md#3-anexo-pipeline-de-cada-archivo-generado-desde-el-código).
 
-## Índice (46 archivos)
+## Índice (47 archivos)
 
 ### `js/catalogo/`
 
@@ -127,6 +127,7 @@ Las rutas reflejan la carpeta del archivo en `js/`. El pipeline real de cada arc
 | Archivo | Instrucciones (fases A–H) | Técnica (V3) | Contrato de 5 fases |
 |---|---|---|---|
 | `reportes.js` | [ver](instrucciones/reportes/reportes.md) | [ver](tecnica/reportes/reportes.v3.md) | [ver](contratos/reportes/reportes.md) |
+| `reportes_descarga.js` | [ver](instrucciones/reportes/reportes_descarga.md) | [ver](tecnica/reportes/reportes_descarga.v3.md) | — |
 | `reportes_estructura.js` | [ver](instrucciones/reportes/reportes_estructura.md) | [ver](tecnica/reportes/reportes_estructura.v3.md) | — |
 
 ### `js/ventas/`

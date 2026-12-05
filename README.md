@@ -85,7 +85,8 @@ Detalle: [Base técnica y pipelines](docs/arquitectura/BASE_TECNICA_Y_PIPELINES.
   - Visor con pestañas, período predefinido y comparación con otro período.
   - Estados con subtotales y control de cuadre.
   - Libro de cada cuenta con saldo acumulado.
-  - Exportar CSV e imprimir.
+  - Descargar en Excel (.xlsx): el reporte visible o los tres en un solo libro, una hoja por reporte, con cifras numéricas y el mismo período y comparación.
+  - Exportar CSV e imprimir / guardar como PDF.
 - **Inicio:** indicadores con variación contra el mes anterior, tendencia de 6 meses, resultado del mes e IVA.
 - **Apariencia común:** las ocho vistas comparten `css/componentes.css` ([estilos](docs/diseno/ESTILOS_COMPARTIDOS.md) · [visualización BI](docs/diseno/VISUALIZACION_BI.md)).
 

@@ -118,7 +118,7 @@ Validación sobre fondo blanco: banda de luminosidad, croma, contraste ≥ 3:1 y
 | Comparación | Columnas Actual · Comparativo · Variación · Var. %; el margen bruto varía en puntos porcentuales (pp) |
 | Control | Insignia con ícono y texto: «✓ Cuadrado: Activo = Pasivo + Patrimonio» o «✕ Descuadre de $X» |
 | Detalle | Al hacer clic o presionar Enter sobre una cuenta se abren sus movimientos del Libro Diario con saldo acumulado; las compras y ventas se pueden eliminar desde ahí |
-| Acciones | Exportar CSV (separador `;`, con BOM para Excel) e Imprimir / PDF (la hoja de impresión oculta menú, filtros y tarjetas) |
+| Acciones | Descargar Excel (reporte visible), Descargar los 3 (un libro .xlsx con una hoja por reporte), Exportar CSV (separador `;`, con BOM) e Imprimir / PDF (la hoja de impresión oculta menú, filtros y tarjetas) |
 
 **Estructura de cada estado:**
 - **Estado de resultados por función:**

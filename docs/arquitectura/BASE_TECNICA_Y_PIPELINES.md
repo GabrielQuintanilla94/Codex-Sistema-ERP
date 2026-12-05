@@ -100,17 +100,17 @@ Cada archivo agrupa su código en bloques marcados con `// Inicio fase N` y `// 
 | 6 | Orquestación y arranque: casos de uso, conexión de eventos e inicio |
 
 - **Archivos con numeración propia:** los que se reorganizaron antes (por ejemplo `graficos.js` o `reportes.js`) conservan su numeración y su título de bloque. En el anexo cada bloque aparece con su título original.
-- **Cobertura:** la prueba unitaria «Pipeline: cada archivo JavaScript declara sus fases con Inicio y Fin balanceados» exige que los **46 archivos** tengan fases y que cada `Inicio` cierre con su `Fin`.
+- **Cobertura:** la prueba unitaria «Pipeline: cada archivo JavaScript declara sus fases con Inicio y Fin balanceados» exige que los **47 archivos** tengan fases y que cada `Inicio` cierre con su `Fin`.
 - **Cómo se reorganizaron 22 archivos:** se agruparon por fase moviendo funciones completas, sin cambiar su contenido. Un verificador comparó cada archivo con su versión anterior: mismas declaraciones y mismos comentarios, y el mismo orden relativo de las sentencias ejecutables.
 
 ### 1.7 Calidad
 
 `npm.cmd run qa` ejecuta:
-- 83 pruebas unitarias;
+- 85 pruebas unitarias;
 - 17 revisiones estáticas del HTML5;
 - 52 pruebas de integración en Chromium con IndexedDB real.
 
-En total son **152 casos**. Los controles del lanzador se ejecutan aparte con `node --test tests/qa.test.cjs`.
+En total son **154 casos**. Los controles del lanzador se ejecutan aparte con `node --test tests/qa.test.cjs`.
 
 ## 2. Pipeline de cada lógica de negocio
 
@@ -634,8 +634,19 @@ Es el consumidor `reportes` del router: se recalcula cuando llega cualquier even
 | 1 | utilidades de la vista | `bloquearGeneracionReporte`, `verificarReporteAntesDeRender`, `formatearDineroReporte`, `escaparTextoReporte`, `hoyReporte`, `nombresCuentasReporte`, `cargarJSONReporte`, `asegurarDatosReportes` |
 | 2 | documento del reporte (tabla con jerarquía, subtotales y doble subrayado final) | `crearCeldaImporteReporte`, `crearFilaReporte`, `renderizarDocumentoReporte` |
 | 3 | detalle por cuenta (Libro Diario de la cuenta seleccionada) | `movimientoEnPeriodoReporte`, `obtenerLineasCuentaReporte`, `cerrarDetalleCuentaReporte`, `crearDetalleCuentaReporte`, `alternarDetalleCuentaReporte`, `eliminarOperacionDesdeReporte`, `activarDetalleCuentaReporte` |
-| 4 | cifras clave, período y cada reporte | `actualizarResumenReporte`, `detalleComparativoReporte`, `actualizarPeriodoReporte`, `validarPeriodoReporte`, `prepararVistaEstado`, `mostrarMensajeReporte`, `titulosColumnasReporte`, `mostrarBalanza`, `mostrarEstadoResultados`, `mostrarBalanceGeneral` |
-| 5 | filtros, generación y acciones (exportar, imprimir) | `configurarInterfazReporte`, `aplicarPresetReporte`, `rangoComparativoActualReporte`, `generarReporteConDatos`, `mostrarReporteCalculado`, `mostrarReporteDesdeProyeccion`, `generarReporteActualizado`, `seleccionarReporte`, `exportarReporteCSV`, `iniciarReportes`, `refrescarReportesDesdeEvento` |
+| 4 | cifras clave, período y cada reporte | `actualizarResumenReporte`, `detalleComparativoReporte`, `actualizarPeriodoReporte`, `validarPeriodoReporte`, `prepararVistaEstado`, `mostrarMensajeReporte`, `titulosColumnasReporte`, `estructurarReporteSegunTipo`, `mostrarBalanza`, `mostrarEstadoResultados`, `mostrarBalanceGeneral` |
+| 5 | filtros, generación y acciones (descargar Excel o CSV, imprimir) | `configurarInterfazReporte`, `aplicarPresetReporte`, `rangoComparativoActualReporte`, `generarReporteConDatos`, `mostrarReporteCalculado`, `mostrarReporteDesdeProyeccion`, `generarReporteActualizado`, `seleccionarReporte`, `exportarReporteCSV`, `hojaReporteParaDescarga`, `descargarReporteExcel`, `iniciarReportes`, `refrescarReportesDesdeEvento` |
+
+### `js/reportes/reportes_descarga.js`
+
+| Fase | Bloque | Funciones |
+|---|---|---|
+| 0 | descarga de reportes en Excel (.xlsx) sin librerías externas | (constantes: tipo MIME, estilos, tabla CRC-32) |
+| 1 | validación de entrada (nombre de hoja, texto XML y estructura) | `escaparXMLReporte`, `nombreHojaXLSXReporte`, `validarHojasXLSXReporte` |
+| 2 | celdas y hoja (cifras como números) | `letraColumnaReporte`, `celdaTextoXLSXReporte`, `celdaNumeroXLSXReporte`, `estiloImporteXLSXReporte`, `valorNumericoXLSXReporte`, `hojaXLSXReporte` |
+| 3 | libro de Excel (partes del paquete Office Open XML) | `estilosXLSXReporte`, `construirArchivosXLSXReporte` |
+| 4 | empaquetado ZIP sin compresión con CRC-32 | `crc32Reporte`, `empaquetarZIPReporte`, `construirXLSXReporte` |
+| 5 | escritura (descarga) y verificación del paquete | `nombreArchivoReporte`, `verificarXLSXReporte`, `descargarXLSXReporte` |
 
 ### `js/reportes/reportes_estructura.js`
 

@@ -197,8 +197,15 @@ function mostrarMensajeReporte(texto, tipo) {
     mensajeReporte.textContent = texto || "";
     mensajeReporte.className = "mensaje-reporte" + (texto ? " " + (tipo || "correcto") : "");
 }
-function titulosColumnasReporte(rangoComparativo) {
-    return [etiquetaColumnaReporte(tipoReporteActual, fechaDesdeReporte.value, fechaHastaReporte.value), rangoComparativo ? etiquetaColumnaReporte(tipoReporteActual, rangoComparativo.desde, rangoComparativo.hasta) : ""];
+function titulosColumnasReporte(rangoComparativo, tipo = tipoReporteActual) {
+    return [etiquetaColumnaReporte(tipo, fechaDesdeReporte.value, fechaHastaReporte.value), rangoComparativo ? etiquetaColumnaReporte(tipo, rangoComparativo.desde, rangoComparativo.hasta) : ""];
+}
+function estructurarReporteSegunTipo(tipo, reporte, comparativo, rangoComparativo) {
+    if (tipo === "balanza") return estructurarBalanzaReporte(reporte);
+    const estructura = tipo === "balance" ? estructurarBalanceGeneralReporte(reporte, comparativo, nombresCuentasReporte()) : estructurarEstadoResultadosReporte(reporte, comparativo, nombresCuentasReporte());
+    const [actual, anterior] = titulosColumnasReporte(rangoComparativo, tipo);
+    estructura.columnas = columnasComparativasReporte(actual, anterior, Boolean(comparativo));
+    return estructura;
 }
 function mostrarBalanza(balanza) {
     prepararVistaEstado();
@@ -208,10 +215,7 @@ function mostrarBalanza(balanza) {
 }
 function mostrarEstadoResultados(estadoResultados, comparativo, rangoComparativo) {
     prepararVistaEstado();
-    const estructura = estructurarEstadoResultadosReporte(estadoResultados, comparativo, nombresCuentasReporte());
-    const [actual, anterior] = titulosColumnasReporte(rangoComparativo);
-    estructura.columnas = columnasComparativasReporte(actual, anterior, Boolean(comparativo));
-    renderizarDocumentoReporte(estructura);
+    renderizarDocumentoReporte(estructurarReporteSegunTipo("resultados", estadoResultados, comparativo, rangoComparativo));
     const c = comparativo || {};
     actualizarResumenReporte("Ingresos", formatearDineroReporte(estadoResultados.totalIngresos), detalleComparativoReporte(estadoResultados.totalIngresos, c.totalIngresos, "Ventas del período"),
         "Costos y gastos", formatearDineroReporte(estadoResultados.totalGastos), detalleComparativoReporte(estadoResultados.totalGastos, c.totalGastos, "Costo de ventas y gastos de operación"),
@@ -220,10 +224,7 @@ function mostrarEstadoResultados(estadoResultados, comparativo, rangoComparativo
 }
 function mostrarBalanceGeneral(balanceGeneral, comparativo, rangoComparativo) {
     prepararVistaEstado();
-    const estructura = estructurarBalanceGeneralReporte(balanceGeneral, comparativo, nombresCuentasReporte());
-    const [actual, anterior] = titulosColumnasReporte(rangoComparativo);
-    estructura.columnas = columnasComparativasReporte(actual, anterior, Boolean(comparativo));
-    renderizarDocumentoReporte(estructura);
+    renderizarDocumentoReporte(estructurarReporteSegunTipo("balance", balanceGeneral, comparativo, rangoComparativo));
     const c = comparativo || {};
     actualizarResumenReporte("Total activo", formatearDineroReporte(balanceGeneral.totalActivos), detalleComparativoReporte(balanceGeneral.totalActivos, c.totalActivos, "Bienes y derechos"),
         "Total pasivo", formatearDineroReporte(balanceGeneral.totalPasivos), detalleComparativoReporte(balanceGeneral.totalPasivos, c.totalPasivos, "Obligaciones"),
@@ -231,7 +232,7 @@ function mostrarBalanceGeneral(balanceGeneral, comparativo, rangoComparativo) {
     sinDatosReporte.style.display = balanceGeneral.activos.length + balanceGeneral.pasivos.length + balanceGeneral.patrimonio.length === 0 && balanceGeneral.resultadoPeriodo === 0 ? "block" : "none";
 }
 // Fin fase 4
-// Inicio fase 5: filtros, generación y acciones (exportar, imprimir)
+// Inicio fase 5: filtros, generación y acciones (descargar Excel o CSV, imprimir)
 function configurarInterfazReporte() {
     const esBalance = tipoReporteActual === "balance";
     document.getElementById("titulo-reporte-pagina").textContent = CONFIGURACION_REPORTES[tipoReporteActual].titulo;
@@ -254,11 +255,11 @@ function aplicarPresetReporte() {
 function rangoComparativoActualReporte() {
     return rangoComparativoReporte(tipoReporteActual, fechaDesdeReporte.value, fechaHastaReporte.value, compararReporte.value, hoyReporte());
 }
-function generarReporteConDatos(rango) {
+function generarReporteConDatos(rango, tipo = tipoReporteActual) {
     const desde = rango ? rango.desde : fechaDesdeReporte.value, hasta = rango ? rango.hasta : fechaHastaReporte.value;
     if (!rango) validarPeriodoReporte();
-    if (tipoReporteActual === "balance") return generarBalanceGeneral(cuentasReporte, movimientosReporte, hasta);
-    if (tipoReporteActual === "resultados") return generarEstadoResultados(cuentasReporte, movimientosReporte, desde, hasta);
+    if (tipo === "balance") return generarBalanceGeneral(cuentasReporte, movimientosReporte, hasta);
+    if (tipo === "resultados") return generarEstadoResultados(cuentasReporte, movimientosReporte, desde, hasta);
     return generarBalanzaComprobacion(cuentasReporte, movimientosReporte, desde, hasta);
 }
 function mostrarReporteCalculado(reporte, comparativo, rangoComparativo) {
@@ -296,8 +297,28 @@ async function seleccionarReporte(evento) {
 function exportarReporteCSV() {
     if (!estructuraReporteActual) return;
     const titulo = CONFIGURACION_REPORTES[tipoReporteActual].titulo;
-    const nombre = titulo.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/\s+/g, "_") + "_" + (fechaHastaReporte.value || hoyReporte()) + ".csv";
-    descargarTexto(nombre, estructuraACSVReporte(estructuraReporteActual, titulo, document.getElementById("periodo-reporte").textContent), true);
+    descargarTexto(nombreArchivoReporte(titulo, fechaHastaReporte.value || hoyReporte(), "csv"), estructuraACSVReporte(estructuraReporteActual, titulo, document.getElementById("periodo-reporte").textContent), true);
+}
+function hojaReporteParaDescarga(tipo) {
+    validarPeriodoReporte();
+    const reporte = generarReporteConDatos(null, tipo);
+    const rangoComparativo = rangoComparativoReporte(tipo, fechaDesdeReporte.value, fechaHastaReporte.value, compararReporte.value, hoyReporte());
+    const comparativo = rangoComparativo ? generarReporteConDatos(rangoComparativo, tipo) : null;
+    verificarReporteAntesDeRender(reporte);
+    if (comparativo) verificarReporteAntesDeRender(comparativo);
+    return { titulo: CONFIGURACION_REPORTES[tipo].titulo, periodo: etiquetaRangoReporte(tipo, fechaDesdeReporte.value, fechaHastaReporte.value), estructura: estructurarReporteSegunTipo(tipo, reporte, comparativo, rangoComparativo) };
+}
+function descargarReporteExcel(todos) {
+    try {
+        if (!estructuraReporteActual) throw new Error("Primero generá el reporte.");
+        const tipos = todos ? Object.keys(CONFIGURACION_REPORTES) : [tipoReporteActual];
+        const hojas = tipos.map(t => t === tipoReporteActual ? { titulo: CONFIGURACION_REPORTES[t].titulo, periodo: document.getElementById("periodo-reporte").textContent, estructura: estructuraReporteActual } : hojaReporteParaDescarga(t));
+        const nombre = nombreArchivoReporte(todos ? "Reportes financieros" : CONFIGURACION_REPORTES[tipoReporteActual].titulo, fechaHastaReporte.value || hoyReporte(), "xlsx");
+        descargarXLSXReporte(nombre, hojas);
+        mostrarMensajeReporte("Descarga lista: " + nombre + (todos ? " (una hoja por reporte)." : "."));
+    } catch (error) {
+        mostrarMensajeReporte("No se pudo descargar el reporte: " + error.message, "error");
+    }
 }
 async function iniciarReportes() {
     try {
@@ -319,6 +340,8 @@ presetReporte.addEventListener("change", function() { aplicarPresetReporte(); ge
 compararReporte.addEventListener("change", () => generarReporteActualizado());
 document.getElementById("generar-reporte").addEventListener("click", () => generarReporteActualizado());
 document.getElementById("exportar-reporte").addEventListener("click", exportarReporteCSV);
+document.getElementById("descargar-excel").addEventListener("click", () => descargarReporteExcel(false));
+document.getElementById("descargar-todos").addEventListener("click", () => descargarReporteExcel(true));
 document.getElementById("imprimir-reporte").addEventListener("click", () => window.print());
 iniciarReportes();
 // Fin fase 5
